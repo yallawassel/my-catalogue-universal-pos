@@ -43,5 +43,52 @@
     load(f); el.style.fontFamily = stack(f); el.style.fontWeight = String(f.w);
     el.style.letterSpacing = f.k === 'bebas' ? '1.5px' : '';
   }
-  window.MCBrandFonts = { list: F, apply, load, stack, get: k => byKey[k] || null };
+  /* Whole-catalogue styling: the header name and every banner/hero title that shows the shop name.
+     biz: { company_name, brand_font, brand_case ('as'|'upper'|'title'), hero_title } */
+  let cfg = null, mo = null;
+  const CASE = { as: 'none', upper: 'uppercase', title: 'capitalize' };
+  function css() {
+    let st = document.getElementById('mcBrandCss'); if (!st) { st = document.createElement('style'); st.id = 'mcBrandCss'; document.head.appendChild(st); }
+    const f = byKey[cfg.brand_font], tt = CASE[cfg.brand_case];
+    let r = '';
+    if (f) r += `.mc-brandname{font-family:${stack(f)}!important;font-weight:${f.w}!important;letter-spacing:${f.k === 'bebas' ? '1.5px' : 'normal'}!important}`;
+    if (tt) r += `.mc-brandname{text-transform:${tt}!important}`;
+    r += '#company.mc-brandname{max-width:100%;line-height:1.1}';
+    st.textContent = r;
+  }
+  function fit(el, min) {
+    if (!el || !el.isConnected) return;
+    el.style.fontSize = '';
+    const box = el.parentElement; if (!box) return;
+    let size = parseFloat(getComputedStyle(el).fontSize) || 24, guard = 40;
+    const room = () => (el.id === 'company' ? box.clientWidth : el.clientWidth || box.clientWidth);
+    while (el.scrollWidth > room() + 1 && size > min && guard--) { size -= 2; el.style.fontSize = size + 'px'; }
+  }
+  function mark() {
+    if (!cfg) return;
+    const name = String(cfg.company_name || '').trim();
+    const c = document.getElementById('company');
+    if (c && !c.classList.contains('mc-brandname')) {
+      c.classList.add('mc-brandname');
+      const brand = c.closest('.brand'); if (brand) { brand.style.minWidth = '0'; brand.style.flex = '1 1 auto'; }
+      if (c.parentElement) c.parentElement.style.minWidth = '0';
+    }
+    document.querySelectorAll('[class*="-hero"] h2, .L-in h2, .hero h2, .hero h1').forEach(h => {
+      if (h.dataset.mcBrand) return;
+      if (h.textContent.trim() !== name) return;
+      h.dataset.mcBrand = '1'; h.classList.add('mc-brandname');
+      if (cfg.hero_title) h.textContent = cfg.hero_title;
+      h.style.overflowWrap = 'anywhere';
+    });
+    const fitName = el => { if (!el) return; el.style.whiteSpace = 'nowrap'; fit(el, 20); if (el.scrollWidth > el.parentElement.clientWidth + 1) { el.style.whiteSpace = 'normal'; el.style.wordBreak = 'normal'; el.style.overflowWrap = 'normal'; let size = parseFloat(el.style.fontSize) || 20, g = 20; while (el.scrollWidth > el.parentElement.clientWidth + 1 && size > 14 && g--) { size -= 1; el.style.fontSize = size + 'px'; } } };
+    const refit = () => { fitName(document.getElementById('company')); document.querySelectorAll('.mc-brandname[data-mc-brand]').forEach(h => { if (!/\s/.test(h.textContent.trim())) fit(h, 18); }); };
+    refit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+  }
+  function style(biz) {
+    cfg = { company_name: biz && biz.company_name, brand_font: biz && biz.brand_font, brand_case: biz && biz.brand_case, hero_title: biz && biz.hero_title };
+    const f = byKey[cfg.brand_font]; if (f) load(f);
+    css(); mark();
+    if (!mo) { let t = 0; mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(mark, 120); }); mo.observe(document.body, { childList: true, subtree: true }); addEventListener('resize', () => { clearTimeout(t); t = setTimeout(mark, 200); }); }
+  }
+  window.MCBrandFonts = { list: F, apply, load, stack, style, get: k => byKey[k] || null };
 })();
