@@ -19,7 +19,7 @@
   addEventListener('appinstalled', () => { installed = true; promptEvent = null; buttons.forEach(b => b.hidden = true); if (sheet) render(); });
 
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const shop = () => { const b = window.MCShop && MCShop.biz; return { name: (b && b.company_name) || document.title.replace(/ · .*$/, '') || 'Catalogue', icon: window.MCInstallIcon || (b && b.logo_url) || 'icon-192.png' }; };
+  const shop = () => { const b = window.MCShop && MCShop.biz; return { name: window.MCInstallName || (b && b.company_name) || document.title.replace(/ · .*$/, '') || 'Catalogue', icon: window.MCInstallIcon || (b && b.logo_url) || 'icon-192.png' }; };
   const cleanUrl = () => { const u = new URL(location.href); u.searchParams.delete('install'); return u.href; };
 
   const css = `
@@ -52,7 +52,7 @@
 
   function body() {
     const s = shop();
-    if (installed || standalone()) return `<div class="mci-ok"><div>✅</div><b>${esc(s.name)} is installed</b><div class="mci-ar" style="text-align:center;font-size:14px">التطبيق منزّل على تلفونك</div><p class="mci-note">Open it any time from your home screen.</p></div>`;
+    if (installed || standalone()) return `<div class="mci-ok"><div>✅</div><b>${esc(s.name)} is installed</b><div class="mci-ar" style="text-align:center;font-size:14px">التطبيق منزّل على تلفونك</div><p class="mci-note">Open it any time from your home screen or desktop.</p></div>`;
     if (inApp) return `<ol class="mci-steps">
       ${step(1, '⋯', 'Tap the <b>⋯</b> or <b>⋮</b> menu at the top of this screen', 'اضغط على القائمة <b>⋯</b> فوق')}
       ${step(2, '🌐', isIOS ? 'Choose <b>Open in Safari</b>' : 'Choose <b>Open in Chrome</b> / <b>Open in browser</b>', isIOS ? 'اختار <b>فتح في Safari</b>' : 'اختار <b>فتح في المتصفح</b>')}
@@ -97,7 +97,7 @@
     sheet = document.createElement('div');
     sheet.className = 'mci-ov';
     sheet.innerHTML = `<div class="mci" role="dialog" aria-modal="true" aria-label="Install app"><button class="mci-x" aria-label="Close" data-mci-x>✕</button>
-      <div class="mci-app"><img alt=""><div><b></b><small>Add this catalogue to your phone as an app</small><div class="mci-ar">نزّل الكتالوج كتطبيق على تلفونك</div></div></div>
+      <div class="mci-app"><img alt=""><div><b></b><small>${esc(window.MCInstallSub || 'Add this catalogue to your phone as an app')}</small><div class="mci-ar">${esc(window.MCInstallSubAr || 'نزّل الكتالوج كتطبيق على تلفونك')}</div></div></div>
       <div class="mci-body"></div></div>`;
     sheet.addEventListener('click', async e => {
       if (e.target === sheet || e.target.closest('[data-mci-x]')) return close();
