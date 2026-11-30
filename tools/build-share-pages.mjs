@@ -1,9 +1,13 @@
 // Builds s/<slug>/index.html for every published catalogue, so a shared link
 // (myraffi.com/s/<slug>/) shows the shop's name, description and logo on
 // WhatsApp, Facebook, Instagram, Telegram… — crawlers do not run JavaScript.
+// Also builds the shop's installable-app files: s/<slug>/manifest.webmanifest plus PNG icons
+// (icon-192, icon-512, maskable-512, apple-touch-icon) made from the logo on a white square,
+// so Android installs a real app and iPhone gets a clean home-screen icon. Needs `sharp`.
 // Uses only the public (publishable) key and public columns. Run by .github/workflows/share-pages.yml.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const URL_ = 'https://mkodburhxdrvfacytovb.supabase.co';
 const KEY = 'sb_publishable_FEJP96SGoEETQs_gaWjiqg_5LaRjyPw';
@@ -45,19 +49,77 @@ export function page(b, cover) {
 `;
 }
 
+export function manifest(b, ver) {
+  const name = String(b.company_name || 'Catalogue').trim();
+  const color = /^#[0-9a-f]{6}$/i.test(b.primary_color || '') ? b.primary_color : '#0f766e';
+  const start = `../../index.html?shop=${encodeURIComponent(b.slug)}`;
+  const icon = (src, size, purpose) => ({ src: `${src}?v=${ver}`, sizes: `${size}x${size}`, type: 'image/png', purpose });
+  return {
+    id: start,
+    name,
+    short_name: name.length > 24 ? name.slice(0, 24).trim() : name,
+    description: `${name} — catalogue & orders`,
+    lang: b.default_language === 'ar' ? 'ar' : 'en',
+    dir: 'auto',
+    start_url: start,
+    scope: '../../',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#ffffff',
+    theme_color: color,
+    icons: [icon('icon-192.png', 192, 'any'), icon('icon-512.png', 512, 'any'), icon('maskable-512.png', 512, 'maskable')],
+  };
+}
+
+let sharp = null;
+async function loadSharp() {
+  if (sharp !== null) return sharp;
+  try { sharp = (await import('sharp')).default; } catch { sharp = false; console.warn('sharp not installed — shop icons skipped'); }
+  return sharp;
+}
+// Logo centred on a white square (transparent logos would turn black on iPhone).
+export async function icons(dir, src) {
+  const S = await loadSharp(); if (!S) return false;
+  let input;
+  if (src) { try { const r = await fetch(src); if (r.ok) input = Buffer.from(await r.arrayBuffer()); } catch { /* fall back */ } }
+  if (!input) input = fs.readFileSync(new URL('../icon-512.png', import.meta.url));
+  const make = async (size, pad, file) => {
+    const inner = Math.round(size * (1 - pad * 2));
+    const logo = await S(input).flatten({ background: '#ffffff' }).resize(inner, inner, { fit: 'contain', background: '#ffffff' }).png().toBuffer();
+    const sq = await S({ create: { width: size, height: size, channels: 3, background: '#ffffff' } }).composite([{ input: logo, gravity: 'centre' }]).png().toBuffer();
+    await S(sq).flatten({ background: '#ffffff' }).removeAlpha().png({ compressionLevel: 9 }).toFile(path.join(dir, file));
+  };
+  await make(192, 0.06, 'icon-192.png');
+  await make(512, 0.06, 'icon-512.png');
+  await make(512, 0.16, 'maskable-512.png');
+  await make(180, 0.08, 'apple-touch-icon.png');
+  return true;
+}
+
 async function main() {
   const shops = await get('mc_saas_businesses?select=id,slug,company_name,description,description_ar,logo_url,primary_color,default_language&is_published=eq.true&order=slug&limit=5000');
-  fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
+  const keep = new Set(shops.filter((b) => okSlug(b.slug)).map((b) => b.slug));
+  for (const d of fs.readdirSync(OUT)) if (fs.statSync(path.join(OUT, d)).isDirectory() && !keep.has(d)) fs.rmSync(path.join(OUT, d), { recursive: true, force: true });
   let n = 0;
   for (const b of shops) {
     if (!okSlug(b.slug)) continue;
     let cover = null;
     if (!b.logo_url) {
-      try { const p = await get(`mc_saas_products?select=image&business_id=eq.${b.id}&is_active=eq.true&image=not.is.null&image=neq.&limit=1`); cover = p[0]?.image || null; } catch { /* no cover */ }
+      try { const p = await get(`mc_saas_products?select=image&business_id=eq.${b.id}&is_active=eq.true&image=not.is.null&image=neq.&order=sort_order.asc,id.asc&limit=1`); cover = p[0]?.image || null; } catch { /* no cover */ }
     }
-    fs.mkdirSync(path.join(OUT, b.slug), { recursive: true });
-    fs.writeFileSync(path.join(OUT, b.slug, 'index.html'), page(b, cover));
+    const dir = path.join(OUT, b.slug);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), page(b, cover));
+    // App icons: rebuilt only when the logo (or fallback picture) changes.
+    const src = b.logo_url || cover || '';
+    const ver = crypto.createHash('sha1').update(src || 'raffi').digest('hex').slice(0, 10);
+    const stamp = path.join(dir, '.icons');
+    const have = fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === ver && fs.existsSync(path.join(dir, 'icon-512.png'));
+    if (have || await icons(dir, src)) {
+      if (!have) fs.writeFileSync(stamp, ver);
+      fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), JSON.stringify(manifest(b, ver), null, 2) + '\n');
+    }
     n++;
   }
   fs.writeFileSync(path.join(OUT, 'index.html'), `<!doctype html><meta http-equiv="refresh" content="0;url=${SITE}"><a href="${SITE}">Raffi</a>\n`);

@@ -350,7 +350,7 @@
   }
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') show('vLogin'); });
   P.start = start;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js').catch(() => { });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js').then(()=>navigator.serviceWorker.ready).then(r=>r.active&&r.active.postMessage('mc-precache')).catch(() => { });
   document.addEventListener('DOMContentLoaded', () => { });
   setTimeout(start, 0);
 })();
