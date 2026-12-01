@@ -114,6 +114,12 @@
   addBtn.addEventListener('click', openNew);
   cancel.addEventListener('click', () => pick(DEF));
   inp.addEventListener('input', renderPreview);
+  // Typed a name that already exists with other capitals/spaces? Use the existing one, so photos and grouping match.
+  inp.addEventListener('blur', () => {
+    const v = getV().trim().replace(/\s+/g, ' ');
+    const hit = v && cats().find(c => c.toLowerCase() === v.toLowerCase());
+    if (hit && hit !== getV()) pick(hit); else if (v !== getV()) setV(v);
+  });
 
   if (list) new MutationObserver(build).observe(list, { childList: true });
   build();
