@@ -32,13 +32,13 @@
       <div class="mcic-top">
         <div class="mcic-qr">${window.MCQR ? MCQR.svg(url, { level: 'M', quiet: 1 }) : ''}</div>
         <div class="mcic-txt">
-          <h3>📲 Install your catalogue as an app</h3>
-          <p>Scan with any phone camera, or tap <b>Open on this phone</b>. ${esc(b.company_name || 'Your shop')} gets its own icon on the home screen and opens straight to your products.</p>
+          <h3>🛍️ Your catalogue app — installed from the catalogue</h3>
+          <p>This is a separate app from Raffi Admin. Open your catalogue (scan, or tap <b>Open my catalogue</b>) and press <b>Install</b> there — ${esc(b.company_name || 'your shop')} gets its own icon and opens straight to your products. Customers install it the same way.</p>
           <div class="mcic-os"><span>🤖 Android: one tap</span><span>🍎 iPhone: Share → Add to Home Screen</span></div>
         </div>
       </div>
       <div class="mcic-btns">
-        <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">📲 Open on this phone</a>
+        <a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">🛍️ Open my catalogue</a>
         <button class="btn" type="button" data-mcic="copy">🔗 Copy install link</button>
         ${navigator.share ? '<button class="btn" type="button" data-mcic="share">📤 Send to customers</button>' : ''}
       </div>

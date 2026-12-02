@@ -4,7 +4,7 @@
   "short_name": "Raffi HQ",
   "description": "Raffi owner dashboard: shops, subscriptions and requests.",
   "start_url": "./platform-admin.html?src=hq",
-  "scope": "./",
+  "scope": "./platform-admin.html",
   "display": "standalone",
   "background_color": "#0b1816",
   "theme_color": "#16302c",

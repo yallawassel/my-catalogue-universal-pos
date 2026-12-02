@@ -62,7 +62,7 @@ export function manifest(b, ver) {
     lang: b.default_language === 'ar' ? 'ar' : 'en',
     dir: 'auto',
     start_url: start,
-    scope: '../../',
+    scope: '../../index.html', // catalogue only — keeps it separate from the admin / POS apps
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#ffffff',

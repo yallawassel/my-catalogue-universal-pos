@@ -126,7 +126,7 @@ function setupBusinessInstall(biz,page){
     img.onerror=()=>resolve(logo);img.src=logo;
   });
   buildIcon().then(icon=>{
-    const manifest={name,short_name:name.slice(0,20)||'Catalogue',start_url:start.href,scope:new URL('./',location.href).href,display:'standalone',background_color:'#f5f6f8',theme_color:biz.primary_color||'#173f35',description:name+' catalogue and ordering',icons:[{src:icon,sizes:'192x192',type:'image/png',purpose:'any'},{src:icon,sizes:'512x512',type:'image/png',purpose:'any'}]};
+    const manifest={id:start.href,name,short_name:name.slice(0,20)||'Catalogue',start_url:start.href,scope:new URL('index.html',location.href).href,display:'standalone',background_color:'#f5f6f8',theme_color:biz.primary_color||'#173f35',description:name+' catalogue and ordering',icons:[{src:icon,sizes:'192x192',type:'image/png',purpose:'any'},{src:icon,sizes:'512x512',type:'image/png',purpose:'any'}]};
     let link=document.querySelector('link[rel="manifest"]')||document.createElement('link');link.rel='manifest';link.href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));if(!link.isConnected)document.head.appendChild(link);
     setLink('apple-touch-icon',logo||fallback);finish(icon);
   });

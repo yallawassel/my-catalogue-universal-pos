@@ -1,6 +1,6 @@
 {
-  "name": "Raffi — Business Admin",
-  "short_name": "Raffi",
+  "name": "Raffi Admin",
+  "short_name": "Raffi Admin",
   "start_url": "./admin.html",
   "scope": "./",
   "display": "standalone",
@@ -26,5 +26,6 @@
       "purpose": "maskable"
     }
   ],
-  "id": "./admin.html"
+  "id": "./admin.html",
+  "description": "Manage your shop: products, orders, stock and catalogue."
 }

@@ -2,7 +2,7 @@
   "name": "Raffi POS",
   "short_name": "Raffi POS",
   "start_url": "./pos.html",
-  "scope": "./",
+  "scope": "./pos.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0e2624",
