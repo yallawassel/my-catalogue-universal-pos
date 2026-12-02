@@ -460,7 +460,16 @@ body.template-luxury .addbtn.mc-quote-btn,body.template-fashion .addbtn.mc-quote
 .mc-pdp-top button{border:0;border-radius:10px;padding:9px 13px;font-weight:800;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
 .mc-pdp-body{max-width:1100px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px}
 @media (max-width:760px){.mc-pdp-body{grid-template-columns:1fr;padding:12px;gap:14px}}
-.mc-pdp-gal img#mcPdpMain{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:16px;border:1px solid rgba(0,0,0,.08)}
+.mc-gal{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(0,0,0,.08);background:#fff}
+.mc-gal-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mc-gal-track::-webkit-scrollbar{display:none}
+.mc-gal-track img{flex:0 0 100%;width:100%;aspect-ratio:1;max-height:min(70vh,560px);object-fit:contain;background:#fff;scroll-snap-align:center}
+.mc-gal-count{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px}
+.mc-gal-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:24px;line-height:1;cursor:pointer;color:#111}
+.mc-gal-nav.prev{left:8px}.mc-gal-nav.next{right:8px}
+.mc-gal-dots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;pointer-events:none}
+.mc-gal-dots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.25)}.mc-gal-dots i.on{background:var(--brand,#173f35);width:18px;border-radius:4px}
+.mc-gal-badge{position:absolute;top:8px;right:8px;z-index:2;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;pointer-events:none}
 .mc-pdp-ph{display:grid;place-items:center;aspect-ratio:1;border-radius:16px;background:rgba(0,0,0,.06);font-size:64px;font-weight:900;color:var(--brand,#173f35)}
 .mc-pdp-thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
 .mc-pdp-thumbs button{flex:0 0 64px;height:64px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer}

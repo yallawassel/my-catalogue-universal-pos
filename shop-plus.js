@@ -169,8 +169,9 @@
     const quote = !units.length;
     const wa = String(biz.whatsapp || '').replace(/\D/g, '');
     $('mcPdp').innerHTML = `<div class="mc-pdp-top"><button type="button" class="mc-pdp-close" data-pdp="close">${lang === 'ar' ? '→' : '←'} ${t('Back')}</button><button type="button" class="mc-pdp-share" data-pdp="share">⤴ ${t('Share')}</button></div>
-      <div class="mc-pdp-body"><div class="mc-pdp-gal">${imgs.length ? `<img id="mcPdpMain" src="${esc(imgs[0])}" alt="${esc(p.name)}">` : `<div class="mc-pdp-ph">${esc(p.name.slice(0, 1))}</div>`}
-      ${imgs.length > 1 ? `<div class="mc-pdp-thumbs">${imgs.map((s, i) => `<button type="button" data-img="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+      <div class="mc-pdp-body"><div class="mc-pdp-gal">${imgs.length ? `<div class="mc-gal"><div class="mc-gal-track" id="mcGalTrack">${imgs.map((s, i) => `<img src="${esc(s)}" alt="${esc(p.name)}" ${i ? 'loading="lazy"' : 'id="mcPdpMain"'} data-gal="${i}">`).join('')}</div>
+      ${imgs.length > 1 ? `<span class="mc-gal-count" id="mcGalCount">1 / ${imgs.length}</span><button type="button" class="mc-gal-nav prev" data-gal-step="-1" aria-label="Previous photo">‹</button><button type="button" class="mc-gal-nav next" data-gal-step="1" aria-label="Next photo">›</button><div class="mc-gal-dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>` : `<div class="mc-pdp-ph">${esc(p.name.slice(0, 1))}</div>`}
+      ${imgs.length > 1 ? `<div class="mc-pdp-thumbs">${imgs.map((s, i) => `<button type="button" data-img="${i}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
       <div class="mc-pdp-info"><div class="mc-pdp-cat">${esc(p.category || '')}</div><h2>${esc(p.name)}</h2>
       ${p.soldOut ? `<div class="mc-pdp-out">${t('Out of stock')}</div>` : (p.stockStatus === 'low_stock' ? `<div class="mc-pdp-low">${t('Low stock')}</div>` : '')}
       ${units.length ? `<div class="mc-pdp-units">${units.map(([l, v, u, was]) => `<button type="button" data-unit-pdp="${u}" class="${curUnit === u ? 'on' : ''}"><span>${esc(l)}</span><b>${fmt(v)}</b>${was ? `<s>${fmt(was)}</s>` : ''}</button>`).join('')}</div>` : `<p class="mc-pdp-quote">${t('Price on request')}</p>`}
@@ -183,11 +184,42 @@
       </div></div>
       ${rel.length ? `<h3 class="mc-pdp-rel-t">${t('You may also like')}</h3><div class="mc-pdp-rel">${rel.map(r => `<button type="button" data-open="${esc(r.id)}">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : `<span class="mc-pdp-ph">${esc(r.name.slice(0, 1))}</span>`}<b>${esc(r.name)}</b><small>${[r.price1, r.price2].map(Number).find(Number.isFinite) !== undefined ? fmt([r.price1, r.price2].map(Number).find(Number.isFinite)) : t('Price on request')}</small></button>`).join('')}</div>` : ''}`;
   }
+  /* ---------- photo gallery (swipe, arrows, dots, counter) ---------- */
+  function galIdx() { const t = $('mcGalTrack'); return t ? Math.round(t.scrollLeft / Math.max(1, t.clientWidth)) * (document.dir === 'rtl' || getComputedStyle(t).direction === 'rtl' ? -1 : 1) : 0; }
+  function galGo(i) {
+    const t = $('mcGalTrack'); if (!t) return; const n = t.children.length; i = (i + n) % n;
+    const rtl = getComputedStyle(t).direction === 'rtl';
+    t.scrollTo({ left: (rtl ? -1 : 1) * i * t.clientWidth, behavior: 'smooth' }); galMark(i);
+  }
+  function galMark(i) {
+    const el = $('mcPdp'); if (!el) return;
+    const c = $('mcGalCount'); if (c) c.textContent = (i + 1) + ' / ' + el.querySelectorAll('#mcGalTrack img').length;
+    el.querySelectorAll('.mc-gal-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    el.querySelectorAll('.mc-pdp-thumbs button').forEach((x, k) => x.classList.toggle('on', k === i));
+  }
+  document.addEventListener('scroll', e => { if (e.target && e.target.id === 'mcGalTrack') { clearTimeout(galMark.t); galMark.t = setTimeout(() => galMark(Math.abs(galIdx())), 60); } }, true);
+
+  /* ---------- "📷 N" badge on product cards that have several photos ---------- */
+  function badges() {
+    const list = S() && S().products; if (!list) return;
+    document.querySelectorAll('img[data-zoom]:not([data-gal-badge])').forEach(img => {
+      img.dataset.galBadge = '1';
+      const p = list[Number(img.dataset.zoom)]; if (!p) return;
+      const n = gallery(p).length; if (n < 2) return;
+      const host = img.parentElement; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      const b = document.createElement('span'); b.className = 'mc-gal-badge'; b.textContent = '📷 ' + n; b.title = n + ' photos';
+      img.insertAdjacentElement('afterend', b);
+    });
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('mc:ready', () => setTimeout(badges, 30)); if (typeof setTimeout !== 'undefined') setTimeout(badges, 0); }
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { clearTimeout(badges.t); badges.t = setTimeout(badges, 30); }).observe(document.documentElement, { childList: true, subtree: true });
+
   function onPdpClick(e) {
     const b = e.target.closest('button,[data-open]'); if (!b) return;
     const p = cur; if (!p) return;
     if (b.dataset.pdp === 'close') { if (history.state && history.state.mcOverlay === 'pdp') history.back(); else closePdp(); return; }
-    if (b.dataset.img) { $('mcPdpMain').src = b.dataset.img; $('mcPdp').querySelectorAll('.mc-pdp-thumbs button').forEach(x => x.classList.toggle('on', x === b)); return; }
+    if (b.dataset.img !== undefined) { galGo(Number(b.dataset.img)); return; }
+    if (b.dataset.galStep) { galGo(galIdx() + Number(b.dataset.galStep)); return; }
     if (b.dataset.unitPdp) { curUnit = Number(b.dataset.unitPdp); $('mcPdp').querySelectorAll('[data-unit-pdp]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.q) { curQty = Math.max(1, Math.min(999, curQty + Number(b.dataset.q))); $('mcPdpQty').textContent = curQty; return; }
     if (b.dataset.open) { open(b.dataset.open, false); history.replaceState({ ...(history.state || {}), mcOverlay: 'pdp', pid: b.dataset.open }, '', productUrl(cur)); $('mcPdp').scrollTop = 0; return; }

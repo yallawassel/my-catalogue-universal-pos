@@ -28,7 +28,7 @@
     $('pxAddOpt').onclick = () => addOpt('', '');
     $('pxOpts').addEventListener('click', e => { const b = e.target.closest('[data-del-opt]'); if (b) b.closest('.px-opt').remove(); });
     $('pxPhotos').addEventListener('click', e => { const b = e.target.closest('[data-del-photo]'); if (b) { photos.splice(Number(b.dataset.delPhoto), 1); drawPhotos(); } });
-    $('pxPhotoInput').onchange = upload;
+    $('pxPhotoInput').onchange = () => upload();
   }
   function addOpt(name, values) {
     const d = document.createElement('div'); d.className = 'px-opt';
@@ -36,8 +36,8 @@
     $('pxOpts').appendChild(d);
   }
   function drawPhotos() { $('pxPhotos').innerHTML = photos.map((u, i) => `<span><img src="${esc(u)}" alt=""><button type="button" data-del-photo="${i}" title="Remove">✕</button></span>`).join('') || '<small class="hint">No extra photos yet.</small>'; }
-  async function upload() {
-    const files = [...$('pxPhotoInput').files]; if (!files.length) return;
+  async function upload(list) {
+    const files = Array.isArray(list) ? list : [...$('pxPhotoInput').files]; if (!files.length) return;
     const b = biz(); if (!b) return;
     $('pxPhotoHint').textContent = 'Uploading ' + files.length + ' photo(s)…';
     try {
@@ -51,6 +51,8 @@
     } catch (e) { $('pxPhotoHint').textContent = '⚠️ ' + e.message; }
     $('pxPhotoInput').value = '';
   }
+  // Extra photos picked together with the main photo (product-photos.js).
+  window.mcExtrasAddFiles = files => { extrasBox(); if ($('pxBox')) { const d = $('pxBox').querySelector('details'); if (d) d.open = true; return upload([...files]); } };
   window.mcExtrasFill = p => {
     extrasBox(); if (!$('pxBox')) return;
     $('pNameAr').value = (p && p.name_ar) || ''; $('pDescAr').value = (p && p.description_ar) || '';
