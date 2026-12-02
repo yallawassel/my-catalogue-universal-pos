@@ -41,13 +41,31 @@
     }
     return { data: out, error: null };
   }
+  // Remove black bars (screenshots / letterboxed photos) around a picture. Returns the area to keep.
+  function blackBars(img){
+    const W=img.naturalWidth,H=img.naturalHeight,full={x:0,y:0,w:W,h:H};
+    try{
+      const k=Math.min(1,240/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+      const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+      const d=x.getImageData(0,0,w,h).data,dark=i=>d[i+3]>200&&Math.max(d[i],d[i+1],d[i+2])<28;
+      const rowDark=y=>{let n=0;for(let i=0;i<w;i++)if(dark((y*w+i)*4))n++;return n>=w*.97};
+      const colDark=(cx,y0,y1)=>{let n=0;for(let y=y0;y<y1;y++)if(dark((y*w+cx)*4))n++;return n>=(y1-y0)*.97};
+      let t=0,b=h;while(t<h&&rowDark(t))t++;while(b>t&&rowDark(b-1))b--;
+      let l=0,r=w;while(l<w&&colDark(l,t,b))l++;while(r>l&&colDark(r-1,t,b))r--;
+      const cw=r-l,ch=b-t;
+      if(cw<w*.3||ch<h*.3)return full;                      // mostly dark picture: leave it
+      if(cw*ch>w*h*.96)return full;                         // nothing worth trimming
+      return {x:Math.round(l/k),y:Math.round(t/k),w:Math.round(cw/k),h:Math.round(ch/k)};
+    }catch(_){return full}
+  }
   async function optimizeImage(file, maxSize=1200, quality=.84) {
     if (!file || !file.type.startsWith('image/')) throw new Error('Choose an image file.');
     if (file.size > 15*1024*1024) throw new Error('Choose an image smaller than 15 MB.');
     const img = await new Promise((resolve,reject)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);resolve(i)};i.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Could not read this image.'))};i.src=u;});
-    const scale=Math.min(1,maxSize/Math.max(img.naturalWidth,img.naturalHeight));
-    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const crop=blackBars(img);
+    const scale=Math.min(1,maxSize/Math.max(crop.w,crop.h));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(crop.w*scale));canvas.height=Math.max(1,Math.round(crop.h*scale));
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
     if (!blob) throw new Error('Image optimization failed in this browser.');
     return new File([blob],(file.name.replace(/\.[^.]+$/,'')||'photo')+'.webp',{type:'image/webp'});
