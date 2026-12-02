@@ -42,26 +42,26 @@
     let ov = document.getElementById('pgOv');
     if (!ov) { ov = document.createElement('div'); ov.id = 'pgOv'; ov.className = 'pg-ov'; document.body.appendChild(ov); }
     document.documentElement.style.overflow = 'hidden';
-    const fresh = s.plan === 'pending';
+    const canTrial = !s.trial_used && s.plan === 'pending';
     const days = Number(s.trial_days) || 14;
-    const canTrial = fresh && !s.trial_used;
-    const title = fresh ? `Welcome to Raffi, ${esc(b.company_name || '')}! 🎉` : '⏸ Your plan has ended';
-    const sub = fresh ? 'Choose how you want to start. You can use everything right after you choose.'
-      : 'Your products, orders and data are safe. Choose a plan to switch everything back on.';
-    const subAr = fresh ? 'اختار كيف بدك تبلّش، وبتشتغل دغري بعد ما تختار.' : 'كل منتجاتك وطلبياتك محفوظة. اختار اشتراك لترجع تشتغل.';
+    const title = canTrial ? `Welcome to Raffi, ${esc(b.company_name || '')}! 🎉` : '⏸ Your plan has ended';
+    const sub = canTrial ? `Choose your plan. Your first ${days} days are free — no payment now.`
+      : 'Your products, orders and data are safe. Choose a plan and we will switch everything back on as soon as payment is received.';
+    const subAr = canTrial ? `اختار اشتراكك، وأول ${days} يوم ببلاش.` : 'كل منتجاتك وطلبياتك محفوظة. اختار اشتراكك ومنرجّع نفتحلك بس يوصل الدفع.';
+    const cur = s.plan === 'yearly' ? 'yearly' : 'monthly';
     ov.innerHTML = `<div class="pg">
       <h1>${title}</h1><p>${sub}</p><div class="pg-ar">${subAr}</div>
       ${note ? `<div class="pg-ok" style="margin-bottom:14px">${note}</div>` : ''}
-      <div class="pg-cards">
-        ${canTrial ? `<div class="pg-card hl"><h2>🎁 ${days}-day free trial</h2><div class="pr">Free · no payment now</div>
-          <ul><li>Everything switched on: catalogue, orders, POS, alerts</li><li>Your catalogue goes live for customers</li><li>After ${days} days you choose a plan</li></ul>
-          <button class="btn primary" type="button" data-pg="trial">Start my free trial</button><div class="pg-msg" id="pgTrialMsg"></div></div>` : ''}
-        <div class="pg-card"><h2>💳 Subscribe</h2><div class="pr">Pay by Whish, OMT or cash — we contact you to confirm</div>
-          <label>Plan</label><div class="pg-seg"><button type="button" class="on" data-plan="monthly">Monthly</button><button type="button" data-plan="yearly">Yearly · save</button></div>
-          <label for="pgPhone">Your phone</label><input id="pgPhone" inputmode="tel" value="${esc(b.whatsapp ? '+' + String(b.whatsapp).replace(/\D/g, '') : '')}" placeholder="+961 70 000 000">
-          <label for="pgWay">Best way to reach you</label><select id="pgWay"><option value="whatsapp">WhatsApp</option><option value="call">Phone call</option><option value="telegram">Telegram</option><option value="viber">Viber</option><option value="sms">SMS</option><option value="email">Email</option></select>
-          <button class="btn ${canTrial ? '' : 'primary'}" type="button" data-pg="plan">Choose this plan</button><div class="pg-msg" id="pgPlanMsg"></div></div>
-      </div>
+      <div class="pg-cards"><div class="pg-card hl">
+        <h2>${canTrial ? `🎁 ${days} days free, then your plan` : '💳 Choose your plan'}</h2>
+        <div class="pg-seg"><button type="button" class="${cur === 'monthly' ? 'on' : ''}" data-plan="monthly">Monthly</button><button type="button" class="${cur === 'yearly' ? 'on' : ''}" data-plan="yearly">Yearly · save</button></div>
+        <ul>${canTrial ? `<li>Everything switched on now: catalogue, orders, POS, alerts</li><li>No payment during the ${days} free days</li><li>Pay by Whish, OMT or cash before day ${days} to keep going</li><li>Not paid? The shop pauses by itself — nothing is deleted</li>`
+          : '<li>Pay by Whish, OMT or cash — we contact you to confirm</li><li>Everything comes back exactly as it was</li>'}</ul>
+        <label for="pgPhone">Your phone</label><input id="pgPhone" inputmode="tel" value="${esc(b.whatsapp ? '+' + String(b.whatsapp).replace(/\D/g, '') : '')}" placeholder="+961 70 000 000">
+        <label for="pgWay">Best way to reach you</label><select id="pgWay"><option value="whatsapp">WhatsApp</option><option value="call">Phone call</option><option value="telegram">Telegram</option><option value="viber">Viber</option><option value="sms">SMS</option><option value="email">Email</option></select>
+        <button class="btn primary" type="button" data-pg="plan">${canTrial ? `Start my ${days}-day free trial` : (s.pending_request ? 'Send again' : 'Send my request')}</button>
+        <div class="pg-msg" id="pgPlanMsg">${!canTrial && s.pending_request ? '✓ Request already sent — we will contact you soon.' : ''}</div>
+      </div></div>
       <div class="pg-foot"><span class="pg-ways">${s.contact || s.phone || s.email ? 'Questions? ' + ways(s) : ''}</span><button type="button" data-pg="out">Sign out</button></div>
     </div>`;
     ov.onclick = e => {
@@ -69,12 +69,11 @@
       if (seg) { ov.querySelectorAll('[data-plan]').forEach(x => x.classList.toggle('on', x === seg)); return; }
       const t = e.target.closest('[data-pg]'); if (!t || busy) return;
       if (t.dataset.pg === 'out') { const so = document.getElementById('signOut') || document.getElementById('mcSignOut'); if (so) so.click(); else MC.sb.auth.signOut().then(() => location.reload()); return; }
-      if (t.dataset.pg === 'trial') return go(t, 'pgTrialMsg', () => MC.sb.rpc('mc_saas_start_trial', { p_business_id: b.id }), () => done(`🎉 Your ${days}-day free trial has started!`));
       if (t.dataset.pg === 'plan') {
         const plan = (ov.querySelector('[data-plan].on') || {}).dataset?.plan || 'monthly';
-        return go(t, 'pgPlanMsg', () => MC.sb.rpc('mc_saas_choose_plan', { p_business_id: b.id, p_plan: plan, p_phone: document.getElementById('pgPhone').value, p_way: document.getElementById('pgWay').value, p_message: '' }),
-          r => r && r.opened ? done(`✅ ${plan === 'yearly' ? 'Yearly' : 'Monthly'} plan chosen — everything is on. We will contact you within ${r.days} days to arrange payment.`)
-            : render(b, s, `✅ Request sent. We will contact you shortly to activate your ${plan} plan.`));
+        return go(t, 'pgPlanMsg', () => MC.sb.rpc('mc_saas_start_plan', { p_business_id: b.id, p_plan: plan, p_phone: document.getElementById('pgPhone').value, p_way: document.getElementById('pgWay').value, p_message: '' }),
+          r => r && r.opened ? done(`🎉 Your ${r.days}-day free trial has started (${plan} plan). Enjoy!`)
+            : render(b, Object.assign({}, s, { plan, pending_request: true }), `✅ Request sent. We will contact you shortly to renew your ${plan} plan.`));
       }
     };
   }
