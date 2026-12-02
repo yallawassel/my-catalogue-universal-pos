@@ -199,8 +199,41 @@
   }
   document.addEventListener('scroll', e => { if (e.target && e.target.id === 'mcGalTrack') { clearTimeout(galMark.t); galMark.t = setTimeout(() => galMark(Math.abs(galIdx())), 60); } }, true);
 
+  /* ---------- hide black bars on letterboxed photos (screenshots / WhatsApp images) ---------- */
+  const barCache = new Map();
+  function barsBox(im) {
+    const W = im.naturalWidth, H = im.naturalHeight, k = Math.min(1, 240 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, dark = i => d[i + 3] > 200 && Math.max(d[i], d[i + 1], d[i + 2]) < 28;
+    const row = y => { let n = 0; for (let i = 0; i < w; i++) if (dark((y * w + i) * 4)) n++; return n >= w * .97; };
+    const col = (cx, y0, y1) => { let n = 0; for (let y = y0; y < y1; y++) if (dark((y * w + cx) * 4)) n++; return n >= (y1 - y0) * .97; };
+    let t = 0, b = h; while (t < h && row(t)) t++; while (b > t && row(b - 1)) b--;
+    let l = 0, r = w; while (l < w && col(l, t, b)) l++; while (r > l && col(r - 1, t, b)) r--;
+    if (r - l < w * .3 || b - t < h * .3 || (r - l) * (b - t) > w * h * .9) return null;
+    return { x: l / k, y: t / k, w: (r - l) / k, h: (b - t) / k };
+  }
+  function unbar(img) {
+    const src = img.currentSrc || img.src; if (!src || img.dataset.unbar || !/\/storage\/v1\/object\/public\//.test(src)) return;
+    img.dataset.unbar = '1';
+    const go = () => {
+      const W = img.naturalWidth, H = img.naturalHeight; if (!W || !H || Math.max(W, H) / Math.min(W, H) < 1.45) return; // only very tall/wide pictures
+      let job = barCache.get(src);
+      if (!job) {
+        job = new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { const box = barsBox(im); if (!box) return res(null);
+          const s = Math.min(1, 1000 / Math.max(box.w, box.h)), c = document.createElement('canvas'); c.width = Math.round(box.w * s); c.height = Math.round(box.h * s);
+          c.getContext('2d').drawImage(im, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); c.toBlob(b => res(b ? URL.createObjectURL(b) : null), 'image/webp', .9);
+        } catch (_) { res(null); } }; im.onerror = () => res(null); im.src = src; });
+        barCache.set(src, job);
+      }
+      job.then(u => { if (u && img.isConnected) img.src = u; });
+    };
+    if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+  }
+  function unbarAll() { document.querySelectorAll('img:not([data-unbar])').forEach(unbar); }
+
   /* ---------- "📷 N" badge on product cards that have several photos ---------- */
   function badges() {
+    try { unbarAll(); } catch (_) {}
     const list = S() && S().products; if (!list) return;
     document.querySelectorAll('img[data-zoom]:not([data-gal-badge])').forEach(img => {
       img.dataset.galBadge = '1';
