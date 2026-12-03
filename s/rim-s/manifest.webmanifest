@@ -1,0 +1,34 @@
+{
+  "id": "../../index.html?shop=rim-s",
+  "name": "Rim's",
+  "short_name": "Rim's",
+  "description": "Rim's — catalogue & orders",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "../../index.html?shop=rim-s",
+  "scope": "../../index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#b5656b",
+  "icons": [
+    {
+      "src": "icon-192.png?v=be8b0d1799",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png?v=be8b0d1799",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "maskable-512.png?v=be8b0d1799",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
