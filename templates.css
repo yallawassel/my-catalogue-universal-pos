@@ -605,3 +605,7 @@ body.mc-bg .category img,body.mc-bg .product img,body.mc-bg .category-cover,body
 .mc-opt-chips label{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(0,0,0,.18);border-radius:999px;padding:7px 12px;cursor:pointer;background:#fff;color:#111;font-weight:600}
 .mc-opt-chips label:has(input:checked){border-color:var(--brand,#0f766e);background:color-mix(in srgb,var(--brand,#0f766e) 12%,#fff)}
 .mc-opt-chips input{accent-color:var(--brand,#0f766e);margin:0}
+.mc-var-st{font-weight:800;font-size:14px;margin:-2px 0 10px;min-height:0}
+.mc-var-st:empty{display:none}
+.mc-var-st.in{color:#15803d}.mc-var-st.low{color:#b45309}.mc-var-st.out{color:#b3261e}
+.mc-pdp-add:disabled{opacity:.45;cursor:not-allowed}

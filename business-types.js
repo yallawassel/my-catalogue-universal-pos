@@ -9,8 +9,8 @@
 
   // hide groups: barcode, sku, posid, unit1 (unit name, price stays), unit2, pieces, wholesale
   const TYPES = {
-    restaurant: { icon: '🍽️', en: 'Restaurant / snack', ar: 'مطعم / سناك', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale'], unit: 'Portion', unit1: 'Size / portion', unit2: 'Optional second size (e.g. Large)', name: 'Chicken shawarma plate', desc: 'Ingredients / details', descPh: 'Ingredients, spicy level, allergens…', hint: SIMPLE },
-    catering: { icon: '🥂', en: 'Catering & events', ar: 'كيترينغ ومناسبات', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale'], unit: 'Person', unit1: 'Priced per', unit2: 'Optional second option (e.g. Tray of 20)', name: 'Wedding buffet — menu A', desc: 'Menu / what is included', descPh: 'Dishes, minimum guests, service, delivery and set-up…', hint: SIMPLE },
+    restaurant: { icon: '🍽️', en: 'Restaurant / snack', ar: 'مطعم / سناك', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'variants'], unit: 'Portion', unit1: 'Size / portion', unit2: 'Optional second size (e.g. Large)', name: 'Chicken shawarma plate', desc: 'Ingredients / details', descPh: 'Ingredients, spicy level, allergens…', hint: SIMPLE },
+    catering: { icon: '🥂', en: 'Catering & events', ar: 'كيترينغ ومناسبات', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'variants'], unit: 'Person', unit1: 'Priced per', unit2: 'Optional second option (e.g. Tray of 20)', name: 'Wedding buffet — menu A', desc: 'Menu / what is included', descPh: 'Dishes, minimum guests, service, delivery and set-up…', hint: SIMPLE },
     bakery: { icon: '🥐', en: 'Bakery & café', ar: 'فرن وكافيه', tpl: 'bakery', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale'], unit: 'Piece', unit1: 'Sold by', unit2: 'Optional box (e.g. Box of 12)', name: 'Butter croissant', desc: 'Details', descPh: 'Ingredients, size, allergens…', hint: SIMPLE },
     sweets: { icon: '🍫', en: 'Sweets & chocolate', ar: 'حلو وشوكولا', tpl: 'chocolate', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1'], unit: 'Piece', unit2: 'Optional box / tray (e.g. Box of 24)', name: 'Chocolate gift box', desc: 'Details', descPh: 'Flavours, decoration, message on the gift, made-to-order time…', hint: SIMPLE },
     fashion: { icon: '👗', en: 'Clothes & fashion', ar: 'تياب وفاشن', tpl: 'fashion', hide: ['posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: 'Linen summer dress', desc: 'Details', descPh: 'Sizes, colours, material, fit, care…', hint: SIMPLE },
@@ -34,13 +34,14 @@
   function tag() {
     Object.entries(GROUPS).forEach(([g, ids]) => ids.forEach(id => { const el = $(id); const w = el && el.parentElement; if (w && !(w.dataset.bt || '').split(' ').includes(g)) w.dataset.bt = ((w.dataset.bt || '') + ' ' + g).trim(); }));
     const pc = $('pcBox'); if (pc) pc.dataset.bt = 'pieces';
+    const vr = $('vrBox'); if (vr) vr.dataset.bt = 'variants';
     const keep = (id, what) => { const el = $(id); if (el && !(id + what in original)) original[id + what] = what === 'ph' ? el.placeholder : (labelOf(el) || {}).textContent; };
     ['pName', 'pDescription', 'pLabel2'].forEach(id => keep(id, 'ph'));
     ['pLabel1', 'pLabel2', 'pDescription', 'pPrice1', 'pPrice2'].forEach(id => keep(id, 'lb'));
     const hint = document.querySelector('[data-page-id="product"] > p.hint'); if (hint && !('hint' in original)) original.hint = hint.textContent;
   }
   const css = document.createElement('style');
-  css.textContent = Object.keys(Object.assign({ pieces: 1 }, GROUPS)).map(g => `body.bt-no-${g} [data-bt~="${g}"]{display:none!important}`).join('\n') +
+  css.textContent = Object.keys(Object.assign({ pieces: 1, variants: 1 }, GROUPS)).map(g => `body.bt-no-${g} [data-bt~="${g}"]{display:none!important}`).join('\n') +
     `\n.bt-card{margin:14px 0;padding:14px;border:1px solid var(--line,#dde9e6);border-radius:16px;background:var(--soft,#f6fbfa)}.bt-card select{width:100%}.bt-card .hint{margin:6px 0 0}`;
   document.head.appendChild(css);
 
@@ -48,7 +49,7 @@
   function applyType(type) {
     tag();
     const t = TYPES[type] || null;
-    Object.keys(Object.assign({ pieces: 1 }, GROUPS)).forEach(g => document.body.classList.toggle('bt-no-' + g, !!(t && t.hide.includes(g))));
+    Object.keys(Object.assign({ pieces: 1, variants: 1 }, GROUPS)).forEach(g => document.body.classList.toggle('bt-no-' + g, !!(t && t.hide.includes(g))));
     const setLb = (id, txt) => { const el = $(id), lb = el && labelOf(el); if (lb && (txt || original[id + 'lb'])) lb.textContent = txt || original[id + 'lb']; };
     const setPh = (id, txt) => { const el = $(id); if (el) el.placeholder = txt || original[id + 'ph']; };
     setLb('pLabel1', t && t.unit1); setLb('pLabel2', t && t.unit2); setLb('pDescription', t && t.desc);

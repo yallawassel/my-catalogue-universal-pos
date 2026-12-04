@@ -27,7 +27,7 @@
     'Discount code': 'رمز الخصم', 'Apply': 'تطبيق', 'Payment': 'الدفع', 'Cash on delivery': 'الدفع عند الاستلام', 'Subtotal': 'المجموع الفرعي',
     'Delivery fee': 'رسوم التوصيل', 'Free': 'مجاني', 'Discount': 'الخصم', 'Track my order': 'تتبّع طلبي', 'Pay online now': 'ادفع أونلاين الآن',
     'Options': 'الخيارات', 'Choose…': 'اختر…', 'You may also like': 'قد يعجبك أيضًا', 'Share': 'مشاركة', 'Link copied': 'تم نسخ الرابط', 'Back': 'رجوع',
-    'Please choose': 'يرجى اختيار', 'Please fill in': 'يرجى تعبئة', 'optional': 'اختياري', 'Write here…': 'اكتب هون…',
+    'Please choose': 'يرجى اختيار', 'Sold out': 'نفدت الكمية', 'Only a few left': 'باقي كم قطعة بس', 'In stock': 'متوفر', 'Please fill in': 'يرجى تعبئة', 'optional': 'اختياري', 'Write here…': 'اكتب هون…',
     'Send my order by': 'أرسل طلبي عبر', 'WhatsApp': 'واتساب', 'Phone call': 'اتصال هاتفي', 'Telegram': 'تيليغرام', 'Here, on this page': 'هنا من الصفحة',
     'Send order': 'أرسل الطلب', 'Send order by Telegram': 'أرسل الطلب على تيليغرام', 'Send order, then call': 'أرسل الطلب ثم اتصل',
     'Order received!': 'تم استلام طلبك!', 'Order number': 'رقم الطلب', 'will contact you on': 'سيتواصل معك على', 'Call the shop now': 'اتصل بالمحل الآن',
@@ -123,6 +123,42 @@
 
   /* ---------- product page ---------- */
   function gallery(p) { return [...new Set([p.image, ...(Array.isArray(p.images) ? p.images : [])].filter(Boolean))]; }
+  /* ---------- colours / sizes with their own stock ---------- */
+  let variants = null, varLoading = null;
+  function loadVariants() {
+    if (variants || varLoading || !S() || !S().biz || !window.MC) return varLoading;
+    varLoading = MC.sb.rpc('mc_saas_variant_status', { p_business_id: S().biz.id }).then(r => {
+      variants = {}; (r.data || []).forEach(v => { (variants[v.product_id] = variants[v.product_id] || []).push(v); });
+      if (cur && $('mcPdp') && !$('mcPdp').hidden && variants[cur.id]) { draw(); updVariant(); }
+    }, () => { variants = {}; });
+    return varLoading;
+  }
+  const varOf = p => (variants && variants[p.id]) || [];
+  const choiceIdx = p => optionList(p).map((o, i) => (!o.type || o.type === 'choice') ? i : -1).filter(i => i >= 0).slice(0, 2);
+  function curVariant() {
+    const p = cur, vs = varOf(p); if (!vs.length) return { has: false };
+    const idx = choiceIdx(p), vals = idx.map(i => { const el = $('mcPdp').querySelector(`select[data-opt="${i}"]`); return el ? el.value : ''; });
+    if (vals.some(v => !v)) return { has: true, done: false };
+    const label = vals.join(' / ');
+    return { has: true, done: true, label, v: vs.find(x => x.label === label) };
+  }
+  function updVariant() {
+    const st = $('mcVarSt'); if (!st || !cur) return;
+    const c = curVariant(), add = $('mcPdp').querySelector('[data-pdp=add]');
+    if (!c.has) { st.innerHTML = ''; return; }
+    const p = cur, idx = choiceIdx(p), vs = varOf(p);
+    // grey out values that are sold out everywhere
+    idx.forEach((i, k) => { const sel = $('mcPdp').querySelector(`select[data-opt="${i}"]`); if (!sel) return;
+      [...sel.options].forEach(o => { const val = o.getAttribute('value') || ''; if (!val) return; o.value = val; const rel = vs.filter(v => (v.label.split(' / ')[k] || '') === val); const out = rel.length && rel.every(v => v.status === 'out'); o.disabled = !!out; o.textContent = val + (out ? ' — ' + t('Sold out') : ''); }); });
+    if (!c.done) { st.innerHTML = ''; if (add) add.disabled = false; return; }
+    const v = c.v;
+    st.className = 'mc-var-st ' + (!v || v.status === 'out' ? 'out' : v.status);
+    st.textContent = !v || v.status === 'out' ? '✕ ' + t('Sold out') : v.status === 'low' ? '⚠ ' + t('Only a few left') : '✓ ' + t('In stock');
+    if (add) add.disabled = !v || v.status === 'out';
+    if (v && v.image) { const i = gallery(p).indexOf(v.image); if (i >= 0) galGo(i); }
+    else { // same colour, any size, with a photo
+      const first = c.label.split(' / ')[0], w = vs.find(x => x.image && x.label.split(' / ')[0] === first); if (w) { const i = gallery(p).indexOf(w.image); if (i >= 0) galGo(i); } }
+  }
   const FREE_OPT = ['text', 'number', 'date'];
   function optionList(p) { return (Array.isArray(p.options) ? p.options : []).filter(o => o && o.name && (FREE_OPT.includes(o.type) || (Array.isArray(o.values) && o.values.length))); }
   function needsOptions(p) { return optionList(p).length > 0; }
@@ -132,7 +168,7 @@
     if (o.type === 'text') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="text" data-opt="${i}" maxlength="120" placeholder="${esc(t('Write here…'))}"></label>`;
     if (o.type === 'number') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="number" inputmode="numeric" min="1" step="1" data-opt="${i}"></label>`;
     if (o.type === 'date') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="date" data-opt="${i}" min="${new Date().toISOString().slice(0, 10)}"></label>`;
-    return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><select data-opt="${i}"><option value="">${t('Choose…')}</option>${o.values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`;
+    return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><select data-opt="${i}"><option value="">${t('Choose…')}</option>${o.values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
   }
   function meta(attr, key, val) {
     let m = document.querySelector(`meta[${attr}="${key}"]`);
@@ -158,7 +194,8 @@
     let el = $('mcPdp'); if (el) return el;
     el = document.createElement('section'); el.id = 'mcPdp'; el.className = 'mc-pdp'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     document.body.appendChild(el);
-    el.addEventListener('click', onPdpClick); el.addEventListener('change', e => { if (e.target.matches('.mc-opt select, .mc-opt input')) { e.target.classList.remove('bad'); const bx = e.target.closest('.mc-opt-multi'); if (bx) bx.classList.remove('bad'); } });
+    el.addEventListener('click', onPdpClick); el.addEventListener('change', e => { if (e.target.matches('.mc-opt select')) updVariant();
+      if (e.target.matches('.mc-opt select, .mc-opt input')) { e.target.classList.remove('bad'); const bx = e.target.closest('.mc-opt-multi'); if (bx) bx.classList.remove('bad'); } });
     return el;
   }
   let cur = null, curUnit = 1, curQty = 1;
@@ -166,7 +203,8 @@
     const p = (S().products || []).find(x => String(x.id) === String(id)); if (!p) return false;
     cur = p; curQty = 1; curUnit = p.price1 != null ? 1 : (p.price2 != null ? 2 : 1);
     if (push) { const u = new URL(location.href); u.searchParams.set('p', p.id); u.searchParams.delete('order'); u.searchParams.delete('t'); history.pushState({ ...(history.state || {}), mcOverlay: 'pdp', pid: p.id }, '', u.href); }
-    const el = ensurePdp(); draw(); el.hidden = false; el.scrollTop = 0; document.body.classList.add('mc-noscroll');
+    loadVariants();
+    const el = ensurePdp(); draw(); el.hidden = false; setTimeout(updVariant, 0); el.scrollTop = 0; document.body.classList.add('mc-noscroll');
     seo(p); ev('product_view', p.id); return true;
   }
   function closePdp() { const el = $('mcPdp'); if (el) el.hidden = true; document.body.classList.remove('mc-noscroll'); cur = null; unseo(); }
@@ -184,7 +222,7 @@
       <div class="mc-pdp-info"><div class="mc-pdp-cat">${esc(p.category || '')}</div><h2>${esc(p.name)}</h2>
       ${p.soldOut ? `<div class="mc-pdp-out">${t('Out of stock')}</div>` : (p.stockStatus === 'low_stock' ? `<div class="mc-pdp-low">${t('Low stock')}</div>` : '')}
       ${units.length ? `<div class="mc-pdp-units">${units.map(([l, v, u, was]) => `<button type="button" data-unit-pdp="${u}" class="${curUnit === u ? 'on' : ''}"><span>${esc(l)}</span><b>${fmt(v)}</b>${was ? `<s>${fmt(was)}</s>` : ''}</button>`).join('')}</div>` : `<p class="mc-pdp-quote">${t('Price on request')}</p>`}
-      ${opts.map((o, i) => optField(o, i)).join('')}
+      ${opts.map((o, i) => optField(o, i)).join('')}<div class="mc-var-st" id="mcVarSt"></div>
       ${p.soldOut ? '' : `<div class="mc-pdp-buy"><div class="mc-pdp-qty"><button type="button" data-q="-1">−</button><b id="mcPdpQty">${curQty}</b><button type="button" data-q="1">+</button></div>
         <button type="button" class="mc-pdp-add" data-pdp="add">${quote ? t('Ask on WhatsApp') : t('＋ Add to cart')}</button></div>`}
       ${p.description ? `<div class="mc-pdp-desc">${esc(p.description).replace(/\n/g, '<br>')}</div>` : ''}
@@ -289,7 +327,9 @@
         }
         picked.push(o.name + ': ' + val);
       }
-      if (S().add(p, curUnit, curQty, picked.join(', '))) { if (history.state && history.state.mcOverlay === 'pdp') history.back(); else closePdp(); }
+      const cv = curVariant();
+      if (cv.has && (!cv.done || !cv.v || cv.v.status === 'out')) { S().toast(cv.done ? t('Sold out') + ' — ' + cv.label : t('Please choose') + ' ' + optionList(p).filter((o, i) => choiceIdx(p).includes(i)).map(o => o.name).join(' / ')); return; }
+      if (S().add(p, curUnit, curQty, picked.join(', '), cv.has ? cv.label : '')) { if (history.state && history.state.mcOverlay === 'pdp') history.back(); else closePdp(); }
     }
   }
 
