@@ -46,11 +46,26 @@
     return P.products.find(x => has(x.barcode)) || P.products.find(x => has(x.sku)) || null;
   }
   P.byCode = byCode;
+  // a colour / size barcode → { p, v }
+  function byVarCode(code) {
+    const n = normCode(code); if (!n || !P.variants) return null;
+    for (const [pid, list] of P.variants) { const v = list.find(x => x.barcode && String(x.barcode).split(/[,;|/]+/).some(c => c.trim() && normCode(c) === n)); if (v) { const p = P.products.find(x => x.id === pid); if (p) return { p, v }; } }
+    return null;
+  }
+  P.byVarCode = byVarCode;
+  // choose the colour / size of a product that has them
+  function pickVariant(p, unitIndex) {
+    const list = (P.variants && P.variants.get(p.id)) || [];
+    const b = P.modal(p.name + ' — choose', `<div class="vr-pick">${list.map(v => `<button type="button" class="vr-pb ${v.stock != null && v.stock <= 0 ? 'out' : ''}" data-vid="${v.id}">${v.image ? `<img src="${String(v.image).replace(/["<>]/g, '')}" alt="">` : ''}<b>${String(v.label).replace(/[<&]/g, '')}</b><small>${v.stock == null ? '' : v.stock <= 0 ? 'Out of stock' : v.stock + ' in stock'}</small></button>`).join('')}</div>
+      <style>.vr-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.vr-pb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:12px;border:1px solid #d6dde6;background:#fff;cursor:pointer;font:inherit}.vr-pb img{width:54px;height:54px;object-fit:cover;border-radius:8px}.vr-pb small{color:#64748b}.vr-pb.out{opacity:.55}.vr-pb.out small{color:#b3261e}</style>`, { noFocus: true });
+    b.onclick = e => { const t = e.target.closest('[data-vid]'); if (!t) return; const v = list.find(x => x.id === t.dataset.vid); P.close(); addProduct(p, unitIndex, v); };
+  }
   $('scanCam').onclick = () => {
     if (!window.MCScan) return P.toast('Scanner not loaded — check the internet and reload.', true);
     MCScan.open({
       title: 'Scan items', hint: 'Each barcode adds one to the bill. Scan the next item, then press ✕ when you finish.',
       onCode: (code, typed) => {
+        const hv = byVarCode(code); if (hv) { addProduct(hv.p, null, hv.v); MCScan.msg('✓ ' + hv.p.name + ' · ' + hv.v.label + ' added', 'ok'); return true; }
         let p = byCode(code);
         if (!p && typed) { const q = String(code).toLowerCase(); const l = P.products.filter(x => (x.name || '').toLowerCase().includes(q)); if (l.length === 1) p = l[0]; }
         if (!p) return false;
@@ -65,6 +80,7 @@
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const code = $('scan').value.trim(); if (!code) return;
+    const hv = byVarCode(code); if (hv) { addProduct(hv.p, null, hv.v); $('scan').value = ''; renderGrid(); return; }
     let p = byCode(code);
     if (!p) { const l = filtered(); if (l.length === 1) p = l[0]; }
     if (p) { addProduct(p); $('scan').value = ''; renderGrid(); }
@@ -83,19 +99,22 @@
   const priceFor = (p, u) => { const w = u === 1 ? p.w1 : p.w2; return P.cart.wholesale && w != null ? w : (u === 1 ? p.p1 : p.p2); };
   P.priceFor = priceFor;
   function repriceCart() { P.cart.lines.forEach(l => { if (l.manual || !l.product_id) return; const p = P.products.find(x => x.id === l.product_id); if (p) { const v = priceFor(p, l.unit_index); if (v != null) l.price = v; } }); }
-  async function addProduct(p, unitIndex) {
+  async function addProduct(p, unitIndex, variant) {
     if (!p) return;
+    if (!variant && P.variants && (P.variants.get(p.id) || []).length) { pickVariant(p, unitIndex); return; }
     let u = unitIndex || (p.p1 != null ? 1 : p.p2 != null ? 2 : 1);
     let price = priceFor(p, u);
     if (price == null) {
       const v = await P.ask('Price for ' + p.name, 'This product has no price yet. Price in USD:', { type: 'number', inputmode: 'decimal' });
       if (v === null || v === '') return; price = P.num(v);
     }
-    if (P.stock.has(p.id) && P.stock.get(p.id) <= 0) P.toast(`⚠️ ${p.name} shows 0 in stock — sold anyway.`, true);
+    if (variant && variant.stock != null && variant.stock <= 0) P.toast(`⚠️ ${p.name} · ${variant.label} shows 0 in stock — sold anyway.`, true);
+    else if (!variant && P.stock.has(p.id) && P.stock.get(p.id) <= 0) P.toast(`⚠️ ${p.name} shows 0 in stock — sold anyway.`, true);
     const unit = (u === 1 ? p.label1 : p.label2) || (u === 1 ? 'Piece' : 'Box');
-    const ex = P.cart.lines.find(l => l.product_id === p.id && l.unit_index === u && l.price === price && !l.discount && !l.manual);
+    const vid = variant ? variant.id : null;
+    const ex = P.cart.lines.find(l => l.product_id === p.id && l.unit_index === u && l.price === price && !l.discount && !l.manual && (l.variant_id || null) === vid);
     if (ex) ex.qty = P.r2(ex.qty + 1);
-    else P.cart.lines.push({ key: P.uuid(), product_id: p.id, name: p.name, unit, unit_index: u, qty: 1, price, discount: 0, barcode: p.barcode || '', category: p.category || '', image: p.image || '' });
+    else P.cart.lines.push({ key: P.uuid(), product_id: p.id, name: p.name + (variant ? ' · ' + variant.label : ''), variant_id: vid, unit, unit_index: u, qty: 1, price, discount: 0, barcode: (variant && variant.barcode) || p.barcode || '', category: p.category || '', image: p.image || '' });
     renderCart(true);
   }
   P.addProduct = addProduct;
@@ -299,7 +318,7 @@
       client_uuid: P.uuid(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null, customer_id: c.customer ? c.customer.id : null,
       order_id: c.order_id || null, rate: P.rate(), discount: t.disc, vat: t.vat, paid_usd: pay.pu, paid_lbp: pay.pl, paid_card: pay.pc, credit_amount: pay.pd,
       change_lbp: pay.chg.lbp, note: pay.note || (c.order_label ? c.order_label : ''), created_at: new Date().toISOString(),
-      items: c.lines.map(l => ({ product_id: l.product_id, name: l.name, unit: l.unit, unit_index: l.unit_index, qty: l.qty, price: l.price, discount: l.discount || 0, barcode: l.barcode || '', category: l.category || '' }))
+      items: c.lines.map(l => ({ product_id: l.product_id, ...(l.variant_id ? { variant_id: l.variant_id } : {}), name: l.name, unit: l.unit, unit_index: l.unit_index, qty: l.qty, price: l.price, discount: l.discount || 0, barcode: l.barcode || '', category: l.category || '' }))
     };
     const res = await P.submit('sale', payload);
     const cust = c.customer && P.customers.find(x => x.id === c.customer.id);
@@ -335,7 +354,7 @@
     P.cart = { lines: [], discount: 0, discountPct: null, customer: null, order_id: o.id, order_label: `Online order #${o.order_number || ''} — ${o.customer_name || ''} ${o.customer_phone || ''}`.trim(), note: '' };
     (o.items || []).forEach(i => {
       const p = P.products.find(x => x.id === i.product_id);
-      P.cart.lines.push({ key: P.uuid(), product_id: i.product_id || null, name: i.name || p?.name || 'Item', unit: i.unit || p?.label1 || 'Unit', unit_index: Number(i.unit_index) || 1, qty: Number(i.quantity) || 1, price: i.unit_price != null ? Number(i.unit_price) : 0, discount: 0, barcode: p?.barcode || '', category: p?.category || '' });
+      P.cart.lines.push({ key: P.uuid(), product_id: i.product_id || null, ...(i.variant_id ? { variant_id: i.variant_id } : {}), name: (i.name || p?.name || 'Item') + (i.variant ? ' · ' + i.variant : ''), unit: i.unit || p?.label1 || 'Unit', unit_index: Number(i.unit_index) || 1, qty: Number(i.quantity) || 1, price: i.unit_price != null ? Number(i.unit_price) : 0, discount: 0, barcode: p?.barcode || '', category: p?.category || '' });
     });
     const phone = String(o.customer_phone || '').replace(/\D/g, '');
     const match = phone && P.customers.find(c => String(c.phone || '').replace(/\D/g, '').endsWith(phone.slice(-8)));

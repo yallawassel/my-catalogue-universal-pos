@@ -164,6 +164,11 @@
         if (!r.error) { P.stock = new Map((r.data || []).filter(x => x.stock_initialized).map(x => [x.product_id, Number(x.available_qty_base)])); P.save('stock', [...P.stock]); }
       }
     } catch (_) { }
+    // colours / sizes with their own stock and barcodes
+    try {
+      const v = await sb.rpc('mc_saas_pos_variants', { p_business_id: P.biz.id });
+      if (!v.error) { P.variants = new Map(); (v.data || []).forEach(x => { if (!P.variants.has(x.product_id)) P.variants.set(x.product_id, []); P.variants.get(x.product_id).push(x); }); P.save('variants', [...P.variants]); }
+    } catch (_) { }
     if (P.hooks.renderGrid) P.hooks.renderGrid();
   };
   function prepProduct(p) {
@@ -173,7 +178,7 @@
   }
   P.loadCached = () => {
     P.settings = P.load('settings', null); P.cashiers = P.load('cashiers', []); P.products = P.load('products', []);
-    P.cats = P.load('cats', []); P.customers = P.load('customers', []); P.stock = new Map(P.load('stock', []));
+    P.cats = P.load('cats', []); P.customers = P.load('customers', []); P.stock = new Map(P.load('stock', [])); P.variants = new Map(P.load('variants', []));
     return !!P.settings;
   };
 
