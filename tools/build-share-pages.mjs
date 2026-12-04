@@ -97,9 +97,13 @@ export async function icons(dir, src) {
 }
 
 async function main() {
-  const shops = await get('mc_saas_businesses?select=id,slug,company_name,description,description_ar,logo_url,primary_color,default_language&is_published=eq.true&order=slug&limit=5000');
+  const shops = await get('mc_saas_businesses?select=id,slug,previous_slugs,company_name,description,description_ar,logo_url,primary_color,default_language&is_published=eq.true&order=slug&limit=5000');
   fs.mkdirSync(OUT, { recursive: true });
   const keep = new Set(shops.filter((b) => okSlug(b.slug)).map((b) => b.slug));
+  // old links of renamed shops keep working: s/<old>/ forwards to the new link
+  const moved = new Map();
+  for (const b of shops) for (const o of (Array.isArray(b.previous_slugs) ? b.previous_slugs : [])) if (okSlug(o) && !keep.has(o)) moved.set(o, b.slug);
+  for (const o of moved.keys()) keep.add(o);
   for (const d of fs.readdirSync(OUT)) if (fs.statSync(path.join(OUT, d)).isDirectory() && !keep.has(d)) fs.rmSync(path.join(OUT, d), { recursive: true, force: true });
   let n = 0;
   for (const b of shops) {
@@ -121,6 +125,11 @@ async function main() {
       fs.writeFileSync(path.join(dir, 'manifest.webmanifest'), JSON.stringify(manifest(b, ver), null, 2) + '\n');
     }
     n++;
+  }
+  for (const [o, to] of moved) {
+    const url = `${SITE}s/${to}/`, dir = path.join(OUT, o);
+    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${url}"><link rel="canonical" href="${url}"><script>location.replace(${JSON.stringify(url)}+location.search+location.hash)</script><a href="${url}">${url}</a>\n`);
   }
   fs.writeFileSync(path.join(OUT, 'index.html'), `<!doctype html><meta http-equiv="refresh" content="0;url=${SITE}"><a href="${SITE}">Raffi</a>\n`);
   console.log(`share pages: ${n}`);

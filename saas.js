@@ -25,6 +25,10 @@
     if (shop) {
       const b = await sb.from('mc_saas_businesses').select(PUBLIC_BUSINESS_COLUMNS).eq('slug',slugify(shop)).eq('is_published',true).maybeSingle();
       if (!b.error && b.data) return b.data;
+      // renamed shop: old link → new link
+      try { const r = await sb.rpc('mc_saas_slug_redirect', { p_slug: slugify(shop) });
+        if (!r.error && r.data) { const u = new URL(location.href); u.searchParams.set('shop', r.data); history.replaceState(history.state, '', u.href);
+          const nb = await sb.from('mc_saas_businesses').select(PUBLIC_BUSINESS_COLUMNS).eq('slug', r.data).eq('is_published',true).maybeSingle(); if (!nb.error && nb.data) return nb.data; } } catch (_) {}
     }
     return null;
   }
