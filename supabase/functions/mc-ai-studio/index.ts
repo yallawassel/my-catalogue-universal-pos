@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
   const credits = action === "chat" ? 1
     : action === "generate_image" ? Math.max(1, Number(env("AI_IMAGE_GENERATE_CREDITS", "2")))
     : action === "edit_image" ? Math.max(1, Number(env("AI_IMAGE_EDIT_CREDITS", "3")))
-    : action === "try_on" ? Math.max(1, Number(env("AI_TRY_ON_CREDITS", "3")))
+    : action === "try_on" ? Math.max(1, Number(env("AI_TRY_ON_CREDITS", "3"))) + Math.min(2, Array.isArray(body.extra_images) ? body.extra_images.length : 0)
     : proQuality === "high" ? Math.max(1, Number(env("AI_PRO_PHOTO_HIGH_CREDITS", "2"))) : Math.max(1, Number(env("AI_PRO_PHOTO_CREDITS", "1")));
 
   // Validate the uploaded photo before charging anything
@@ -76,6 +76,15 @@ Deno.serve(async (req) => {
     mime = String(body.image_mime || "image/jpeg");
     if (!b64 || b64.length > 14_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(mime)) return json({ error: "Upload a JPEG, PNG or WebP photo smaller than 10 MB. No credits were deducted." }, 400);
     try { binary = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); } catch { return json({ error: "The photo could not be read. No credits were deducted." }, 400); }
+  }
+  // try_on: up to 2 more garments worn together (e.g. a shirt under the jacket)
+  const extras: { bin: Uint8Array; mime: string }[] = [];
+  if (action === "try_on" && Array.isArray(body.extra_images)) {
+    for (const x of body.extra_images.slice(0, 2)) {
+      const b = String(x?.image_base64 || ""), m = String(x?.image_mime || "image/jpeg");
+      if (!b || b.length > 14_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(m)) return json({ error: "Each extra clothing photo must be a JPEG, PNG or WebP under 10 MB. No credits were deducted." }, 400);
+      try { extras.push({ bin: Uint8Array.from(atob(b), c => c.charCodeAt(0)), mime: m }); } catch { return json({ error: "An extra photo could not be read. No credits were deducted." }, 400); }
+    }
   }
 
   const { data: job, error: jobError } = await admin.from("mc_saas_ai_jobs").insert({ business_id: businessId, user_id: userData.user.id, job_type: action, status: "processing", prompt: prompt.slice(0, 5000), credits_charged: credits }).select("id").single();
@@ -112,8 +121,10 @@ Deno.serve(async (req) => {
       const bgk = pick(body.background, { studio: "a seamless light-grey photo studio background", white: "a seamless pure white studio background", street: "a softly blurred city street in daylight", boutique: "a softly blurred bright clothing boutique", beach: "a softly blurred sunny beach" }, "studio");
       const framing = String(body.framing) === "half" ? "framed from the head to the hips" : "full body, head to shoes, in frame";
       const kind = String(body.product_name || "").slice(0, 120);
-      imagePrompt = `Professional fashion e-commerce photograph of ${who} with ${look}, ${pose}, ${framing}, on ${bgk}. ` +
-        `The model is wearing EXACTLY the clothing item shown in the input image${kind ? ` (${kind})` : ""}: keep its exact colour, fabric texture, pattern, print, logos, buttons, cut, length and details — do not redesign or change it. ` +
+      const outfit = extras.length
+        ? `The model is wearing ALL ${extras.length + 1} clothing items shown in the input images together as ONE outfit, layered the way people normally wear them (for example a jacket open over a shirt, a top tucked into trousers)${kind ? `; the main piece is ${kind}` : ""}. Keep EVERY item exactly as photographed: exact colour, fabric texture, pattern, print, logos, buttons, cut, length and details — do not redesign or change any of them. `
+        : `The model is wearing EXACTLY the clothing item shown in the input image${kind ? ` (${kind})` : ""}: keep its exact colour, fabric texture, pattern, print, logos, buttons, cut, length and details — do not redesign or change it. `;
+      imagePrompt = `Professional fashion e-commerce photograph of ${who} with ${look}, ${pose}, ${framing}, on ${bgk}. ` + outfit +
         `Choose simple neutral matching pieces for anything the item does not cover. Realistic body proportions and natural skin, natural soft studio lighting, sharp focus, photorealistic, magazine quality. ` +
         `The model is fully and modestly dressed. No text, no watermark, no extra people. The person is fictional and must not resemble any real or famous person.`;
       quality = String(body.quality) === "high" ? "high" : "medium";
@@ -123,7 +134,10 @@ Deno.serve(async (req) => {
     let imageResponse: Response;
     if (binary) {
       const form = new FormData(); form.append("model", imageModel); form.append("prompt", imagePrompt); form.append("size", action === "try_on" ? "1024x1536" : "1024x1024"); form.append("quality", quality); form.append("output_format", "webp");
-      form.append("image", new Blob([binary as BlobPart], { type: mime }), "source-image." + (mime.split("/")[1] || "jpg"));
+      if (extras.length) {
+        form.append("image[]", new Blob([binary as BlobPart], { type: mime }), "item-1." + (mime.split("/")[1] || "jpg"));
+        extras.forEach((x, i) => form.append("image[]", new Blob([x.bin as BlobPart], { type: x.mime }), `item-${i + 2}.` + (x.mime.split("/")[1] || "jpg")));
+      } else form.append("image", new Blob([binary as BlobPart], { type: mime }), "source-image." + (mime.split("/")[1] || "jpg"));
       imageResponse = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_API_KEY}` }, body: form });
     } else {
       imageResponse = await fetch("https://api.openai.com/v1/images/generations", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: imageModel, prompt: imagePrompt, size: "1024x1024", quality, output_format: "webp", n: 1 }) });

@@ -26,6 +26,10 @@
 .to-out figure{margin:0;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb}
 .to-out img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 .to-out figcaption{display:flex;gap:6px;padding:6px}.to-out figcaption button{flex:1;font-size:12px;padding:7px 4px}
+.to-more{background:#fff8;border:1px dashed #d8b4fe;border-radius:14px;padding:10px;margin:0 0 10px}.to-more small{color:#6b7280}
+.to-extras{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.to-extras span{position:relative}.to-extras img{width:58px;height:58px;object-fit:cover;border-radius:10px;border:1px solid #e5e7eb;background:#fff}
+.to-extras button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#111;color:#fff;font-size:11px;cursor:pointer;line-height:1}
+.to-add{display:flex;gap:8px;flex-wrap:wrap}.to-add select{flex:1;min-width:160px}
 .to-msg{font-size:13px;font-weight:700;margin-top:8px;min-height:18px}
 .to-note{font-size:11.5px;color:#6b7280;margin-top:8px}
 body:not(.bt-fashion) #toBox{display:none}`;
@@ -33,9 +37,12 @@ body:not(.bt-fashion) #toBox{display:none}`;
 
   const box = document.createElement('div'); box.id = 'toBox'; box.className = 'to-box';
   box.innerHTML = `<h3>👗 AI model photo</h3><p class="hint">Show this piece on a model — no photographer needed. Photograph the clothing laid flat or on a hanger, choose a model, and get a realistic photo for your catalogue and Instagram.</p>
-    <div class="to-src"><img id="toSrcImg" alt=""><div style="flex:1"><label for="toSrcFile" style="font-size:12px;font-weight:800">Clothing photo</label>
+    <div class="to-src"><img id="toSrcImg" alt=""><div style="flex:1"><label for="toSrcFile" style="font-size:12px;font-weight:800">Main piece (e.g. the jacket)</label>
       <select id="toSrcPick"><option value="main">Use the product's main photo</option><option value="upload">Upload another photo…</option></select>
       <input id="toSrcFile" type="file" accept="image/*" hidden></div></div>
+    <div class="to-more"><b>＋ Wear it with other pieces</b> <small>(optional · up to 2 · +1 credit each)</small>
+      <div class="to-extras" id="toExtras"></div>
+      <div class="to-add"><select id="toPickProd"><option value="">Add a piece from my products…</option></select><button type="button" class="btn" id="toUpBtn">📷 Upload a piece</button><input id="toUpFile" type="file" accept="image/*" hidden></div></div>
     <div class="to-grid"><div><label for="toModel">Model</label><select id="toModel">${opt(MODELS)}</select></div>
       <div><label for="toLook">Look</label><select id="toLook">${opt(LOOKS)}</select></div>
       <div><label for="toPose">Pose</label><select id="toPose">${opt(POSES)}</select></div>
@@ -46,7 +53,18 @@ body:not(.bt-fashion) #toBox{display:none}`;
     <p class="to-note">The model is a fictional AI person. Check the photo matches the real piece (colour, print, details) before you publish it. Failed photos are refunded automatically.</p>`;
   $('pDescription').insertAdjacentElement('afterend', box);
 
-  let file = null, results = [], credits = null;
+  let file = null, results = [], credits = null, extras = [];
+  const objUrl = s => typeof s === 'string' ? s : URL.createObjectURL(s);
+  function drawExtras() {
+    $('toExtras').innerHTML = extras.map((x, i) => `<span><img src="${objUrl(x)}" alt=""><button type="button" data-to-del="${i}" title="Remove">✕</button></span>`).join('');
+    const full = extras.length >= 2; $('toPickProd').disabled = full; $('toUpBtn').disabled = full;
+    const base = 3; $('toGo').dataset.cost = base + extras.length;
+    $('toGo').textContent = `✨ Create model photo · ${base + extras.length} credits` + (credits != null ? ` (you have ${credits})` : '');
+  }
+  function fillProducts() {
+    const id = $('productId').value, list = (A().products || []).filter(p => p.image && p.id !== id).slice(0, 300);
+    $('toPickProd').innerHTML = '<option value="">Add a piece from my products…</option>' + list.map(p => `<option value="${p.id}">${String(p.name).replace(/[<&]/g, '')}</option>`).join('');
+  }
   const msg = (t, bad) => { $('toMsg').textContent = t; $('toMsg').style.color = bad ? '#b3261e' : ''; };
   function mainPhoto() {
     const id = $('productId').value, p = id && (A().products || []).find(x => x.id === id);
@@ -62,7 +80,7 @@ body:not(.bt-fashion) #toBox{display:none}`;
   async function loadCredits() {
     const b = A().biz; if (!b || !sb()) return;
     try { const r = await sb().rpc('mc_saas_ai_get_wallet', { p_business_id: b.id }); const row = Array.isArray(r.data) ? r.data[0] : r.data; credits = Number(row?.credits_balance ?? row?.balance ?? 0); } catch (_) { credits = null; }
-    $('toGo').textContent = '✨ Create model photo' + (credits != null ? ` · you have ${credits} credits` : '');
+    drawExtras();
   }
   function loadImage(src) {
     return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(Error('Could not read the photo.')); i.src = typeof src === 'string' ? src : URL.createObjectURL(src); });
@@ -77,6 +95,11 @@ body:not(.bt-fashion) #toBox{display:none}`;
     $('toOut').innerHTML = results.map((u, i) => `<figure><img src="${u}" alt="AI model photo"><figcaption><button type="button" class="btn primary" data-to-add="${i}">＋ Add to photos</button><a class="btn" href="${u}" target="_blank" rel="noopener" style="flex:0 0 auto;padding:7px 9px">↗</a></figcaption></figure>`).join('');
   }
 
+  $('toPickProd').addEventListener('focus', fillProducts);
+  $('toPickProd').addEventListener('change', () => { const p = (A().products || []).find(x => x.id === $('toPickProd').value); if (p && p.image && extras.length < 2) { extras.push(p.image); drawExtras(); } $('toPickProd').value = ''; });
+  $('toUpBtn').addEventListener('click', () => $('toUpFile').click());
+  $('toUpFile').addEventListener('change', () => { const f = $('toUpFile').files[0]; if (f && extras.length < 2) { extras.push(f); drawExtras(); } $('toUpFile').value = ''; });
+  $('toExtras').addEventListener('click', e => { const b = e.target.closest('[data-to-del]'); if (b) { extras.splice(Number(b.dataset.toDel), 1); drawExtras(); } });
   $('toSrcPick').addEventListener('change', () => { if ($('toSrcPick').value === 'upload' && !file) $('toSrcFile').click(); drawSrc(); });
   $('toSrcFile').addEventListener('change', () => { file = $('toSrcFile').files[0] || null; if (!file) $('toSrcPick').value = 'main'; drawSrc(); });
   $('pPhoto').addEventListener('change', drawSrc);
@@ -91,7 +114,9 @@ body:not(.bt-fashion) #toBox{display:none}`;
     $('toGo').disabled = true; msg('Creating the photo… this takes about 30–60 seconds.');
     try {
       const image_base64 = await toB64(src);
-      const { data, error } = await sb().functions.invoke('mc-ai-studio', { body: { action: 'try_on', business_id: b.id, product_name: $('pName').value.trim(), model: $('toModel').value, look: $('toLook').value, pose: $('toPose').value, background: $('toBg').value, framing: $('toFrame').value, image_base64, image_mime: 'image/jpeg' } });
+      const extra_images = [];
+      for (const x of extras) extra_images.push({ image_base64: await toB64(x), image_mime: 'image/jpeg' });
+      const { data, error } = await sb().functions.invoke('mc-ai-studio', { body: { action: 'try_on', business_id: b.id, product_name: $('pName').value.trim(), model: $('toModel').value, look: $('toLook').value, pose: $('toPose').value, background: $('toBg').value, framing: $('toFrame').value, image_base64, image_mime: 'image/jpeg', extra_images } });
       let err = data && data.error;
       if (error && !err) { try { const j = error.context && error.context.json ? await error.context.json() : null; err = (j && j.error) || error.message; } catch (_) { err = error.message; } }
       if (err || !data || !data.image_url) throw Error(err || 'The AI photo could not be made.');
@@ -104,7 +129,7 @@ body:not(.bt-fashion) #toBox{display:none}`;
   const pid = $('productId'), native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   const prev = Object.getOwnPropertyDescriptor(pid, 'value');
   Object.defineProperty(pid, 'value', { configurable: true, get() { return prev ? prev.get.call(pid) : native.get.call(pid); },
-    set(v) { (prev ? prev.set : native.set).call(pid, v); results = []; file = null; $('toSrcPick').value = 'main'; drawOut(); msg(''); setTimeout(drawSrc, 50); } });
+    set(v) { (prev ? prev.set : native.set).call(pid, v); results = []; file = null; extras = []; drawExtras(); $('toSrcPick').value = 'main'; drawOut(); msg(''); setTimeout(drawSrc, 50); } });
   document.addEventListener('mc:biztype', e => { if (e.detail && e.detail.type === 'fashion') { loadCredits(); drawSrc(); } });
-  drawSrc();
+  drawSrc(); drawExtras();
 })();
