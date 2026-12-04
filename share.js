@@ -1,7 +1,7 @@
 /* Raffi — share kit (v1).
    One sheet used by the public catalogue and by the shop admin:
    • native share (Instagram, Facebook, WhatsApp, TikTok, Telegram… whatever apps the phone has)
-   • quick links: WhatsApp, Facebook, Telegram, copy link
+   • quick links: Instagram (story, post, Direct message, bio link), WhatsApp, Facebook, Telegram, copy link
    • ready images: Story 1080×1920 and Post 1080×1350 for a product or the whole shop (with QR code)
    • QR poster to print for the counter or the door
    Needs qr.js (window.MCQR). Never sends data anywhere except the share targets the user picks. */
@@ -19,7 +19,17 @@
     'On TikTok and Instagram put the link in your bio.': 'على تيك توك وإنستغرام حطّ الرابط بالـbio.',
     'Long-press the image to save it.': 'كبوس مطوّل عالصورة لتحفظها.',
     'Some photos could not be added (they are on another website).': 'في صور ما انضافت (موجودة على موقع تاني).',
-    'Price on request': 'السعر عند الطلب', 'Print': 'اطبع'
+    'Price on request': 'السعر عند الطلب', 'Print': 'اطبع',
+    'Share on Instagram': 'شارك على إنستغرام',
+    'Story on my page': 'ستوري على صفحتي', 'Image + link sticker': 'صورة + ستيكر الرابط',
+    'Post on my page': 'بوست على صفحتي', 'Feed post': 'بوست بالصفحة',
+    'Send to someone': 'ابعت لحدا', 'Instagram Direct message': 'رسالة إنستغرام',
+    'Put in my bio': 'حطّ بالـbio', 'Link always on my profile': 'الرابط دايماً على البروفايل',
+    'Link copied — in Instagram choose “Direct”, pick the person and paste.': 'انتسخ الرابط — بإنستغرام اختار «Direct»، نقّي الشخص والصق.',
+    'Link copied — open a chat in Instagram and paste it.': 'انتسخ الرابط — افتح محادثة بإنستغرام والصقه.',
+    'Link copied. In Instagram: Edit profile → Links → Add external link → paste → Done.': 'انتسخ الرابط. بإنستغرام: Edit profile ← Links ← Add external link ← الصق ← Done.',
+    'Open Instagram': 'افتح إنستغرام',
+    'Tip: links in post captions are not clickable — write “Link in bio” and put the link in your bio.': 'نصيحة: الروابط بالبوست ما بتنكبس — اكتب «Link in bio» وحطّ الرابط بالـbio.'
   };
   const rtl = () => document.documentElement.dir === 'rtl' || document.documentElement.lang === 'ar';
   const t = s => (rtl() && AR[s]) || s;
@@ -152,11 +162,13 @@
 .mcsh-b{background:#fff;color:#0f172a;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));font-family:inherit;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
 .mcsh-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.mcsh-h b{font-size:18px}.mcsh-x{border:0;background:#f1f5f9;border-radius:999px;width:36px;height:36px;font-size:18px;cursor:pointer}
 .mcsh-main{width:100%;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:800;background:#0f766e;color:#fff;cursor:pointer;margin-bottom:10px}
-.mcsh-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.mcsh-row a,.mcsh-row button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:10px 4px;font-size:12px;font-weight:700;color:#0f172a;text-decoration:none;cursor:pointer}
+.mcsh-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.mcsh-row a,.mcsh-row button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:10px 4px;font-size:12px;font-weight:700;color:#0f172a;text-decoration:none;cursor:pointer}
 .mcsh-row i{font-style:normal;font-size:24px;line-height:1}
 .mcsh-img{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mcsh-img button{border:0;border-radius:14px;padding:12px 6px;background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;font-weight:800;font-size:14px;cursor:pointer}.mcsh-img button small{display:block;font-weight:600;font-size:11px;opacity:.85;margin-top:3px}
 .mcsh-img button.alt{background:linear-gradient(135deg,#fbbf24,#f97316);color:#1f2937}.mcsh-img button.qr{background:#0f172a}
 .mcsh-pv{margin-top:12px;text-align:center}.mcsh-pv img{max-width:100%;max-height:52vh;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.2)}.mcsh-pv .acts{display:flex;gap:8px;margin-top:10px}.mcsh-pv .acts button,.mcsh-pv .acts a{flex:1;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;background:#0f766e;color:#fff;text-decoration:none;cursor:pointer}.mcsh-pv .acts .sec{background:#e2e8f0;color:#0f172a}
+.mcsh-ig{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mcsh-ig button{border:0;border-radius:14px;padding:12px 8px;color:#fff;font-weight:800;font-size:14px;cursor:pointer;background:linear-gradient(135deg,#feda75,#fa7e1e 25%,#d62976 55%,#962fbf 80%,#4f5bd5);text-align:center}.mcsh-ig button small{display:block;font-weight:600;font-size:11px;opacity:.9;margin-top:3px}
+.mcsh-igi{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#feda75,#fa7e1e 25%,#d62976 55%,#962fbf 80%,#4f5bd5);color:#fff;font-size:15px;font-style:normal}
 .mcsh-tip{font-size:13px;color:#475569;margin:8px 0 0;line-height:1.5}.mcsh-link{direction:ltr;font-size:12px;color:#64748b;word-break:break-all;margin:-4px 0 10px;text-align:center}`;
     document.head.appendChild(s);
   }
@@ -176,6 +188,7 @@
       <div class="mcsh-link">${esc(o.url)}</div>
       ${navigator.share ? `<button class="mcsh-main" data-a="native">📤 ${esc(t('Share…'))}</button>` : ''}
       <div class="mcsh-row">
+        <button type="button" data-a="ig"><i class="mcsh-igi">◎</i>Instagram</button>
         <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}"><i>💬</i>WhatsApp</a>
         <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(o.url)}"><i>📘</i>Facebook</a>
         <a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(o.url)}&text=${encodeURIComponent(title)}"><i>✈️</i>Telegram</a>
@@ -196,6 +209,28 @@
       const a = b.dataset.a;
       if (a === 'close') return close();
       if (a === 'copy') { if (await copy(o.url)) toast(t('Link copied')); return; }
+      if (a === 'ig') {
+        const pv = w.querySelector('#mcShPv');
+        pv.innerHTML = `<b style="display:block;text-align:start">${esc(t('Share on Instagram'))}</b><div class="mcsh-ig">
+          <button type="button" data-a="story">📸 ${esc(t('Story on my page'))}<small>${esc(t('Image + link sticker'))}</small></button>
+          <button type="button" data-a="post">🖼 ${esc(t('Post on my page'))}<small>${esc(t('Feed post'))}</small></button>
+          <button type="button" data-a="igdm">📩 ${esc(t('Send to someone'))}<small>${esc(t('Instagram Direct message'))}</small></button>
+          <button type="button" data-a="igbio">🔗 ${esc(t('Put in my bio'))}<small>${esc(t('Link always on my profile'))}</small></button></div>`;
+        pv.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
+      }
+      if (a === 'igdm') {
+        await copy(o.url);
+        if (navigator.share) { toast(t('Link copied — in Instagram choose “Direct”, pick the person and paste.')); try { await navigator.share({ title, text: msg.replace(o.url, '').trim(), url: o.url }); } catch (_) {} }
+        else { toast(t('Link copied — open a chat in Instagram and paste it.')); window.open('https://www.instagram.com/direct/inbox/', '_blank', 'noopener'); }
+        return;
+      }
+      if (a === 'igbio') {
+        await copy(o.url);
+        const pv = w.querySelector('#mcShPv');
+        pv.innerHTML = `<p class="mcsh-tip" style="font-size:14px">✅ ${esc(t('Link copied. In Instagram: Edit profile → Links → Add external link → paste → Done.'))}</p>
+          <div class="acts"><a href="https://www.instagram.com/accounts/edit/" target="_blank" rel="noopener">◎ ${esc(t('Open Instagram'))}</a></div>`;
+        return;
+      }
       if (a === 'native') { try { await navigator.share({ title, text: msg.replace(o.url, '').trim(), url: o.url }); } catch (_) {} return; }
       if (a === 'story' || a === 'post' || a === 'poster') {
         const pv = w.querySelector('#mcShPv'); pv.innerHTML = `<p class="mcsh-tip">⏳ ${esc(t('Making the image…'))}</p>`;
@@ -209,6 +244,7 @@
         pv.innerHTML = `<img src="${src}" alt="">
           <div class="acts">${a === 'poster' ? `<button type="button" data-a="print">🖨 ${esc(t('Print'))}</button>` : canFile ? `<button type="button" data-a="sharefile">📤 ${esc(t('Share image'))}</button>` : ''}<a class="sec" href="${src}" download="${esc(name)}">⬇️ ${esc(t('Download'))}</a></div>
           ${a === 'story' ? `<p class="mcsh-tip">💡 ${esc(t('Tip: in an Instagram story tap the sticker icon → “Link” and paste — the link is already copied.'))}<br>${esc(t('On TikTok and Instagram put the link in your bio.'))}</p>` : ''}
+          ${a === 'post' ? `<p class="mcsh-tip">💡 ${esc(t('Tip: links in post captions are not clickable — write “Link in bio” and put the link in your bio.'))}</p>` : ''}
           ${!canFile && a !== 'poster' ? `<p class="mcsh-tip">${esc(t('Long-press the image to save it.'))}</p>` : ''}
           ${r.missing ? `<p class="mcsh-tip">⚠️ ${esc(t('Some photos could not be added (they are on another website).'))}</p>` : ''}`;
         pv._file = file; pv._src = src; pv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
