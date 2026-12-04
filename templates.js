@@ -40,8 +40,9 @@
       : { '--t-bg': bg, '--t-card': lum(bg) > .9 ? '#ffffff' : mix(bg, '#ffffff', .6), '--t-line': mix(bg, '#000000', .1), '--t-ink': '#1c1917', '--t-muted': mix('#1c1917', bg, .45) };
   }
   function applyBg(bg, doc) {
-    const body = doc.body; VARS.forEach(v => body.style.removeProperty(v));
+    const body = doc.body; VARS.forEach(v => body.style.removeProperty(v)); body.classList.remove('mc-bg');
     if (!bg || !/^#[0-9a-f]{6}$/i.test(bg)) return;
+    body.classList.add('mc-bg');
     const cs = doc.defaultView.getComputedStyle(body);
     const headIsPage = cs.getPropertyValue('--t-head-bg').trim().toLowerCase() === cs.getPropertyValue('--t-bg').trim().toLowerCase();
     const p = palette(bg.toLowerCase());

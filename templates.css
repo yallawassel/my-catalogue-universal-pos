@@ -580,3 +580,21 @@ body.template-restaurant #categoryGrid.L-rs-menu{display:block}
 .L-rs-q[hidden]{display:none}
 body.template-restaurant #products .L-rs-one{padding:0;border:0;background:transparent;box-shadow:none}
 body.template-restaurant #products .L-rs-one .L-rs-dish{border:1px solid var(--t-line);border-radius:16px}
+
+/* ---------- Custom background colour (Storefront design → Background): whole page follows it ---------- */
+body.mc-bg{background:var(--t-bg)!important;color:var(--t-ink)!important}
+body.mc-bg main,body.mc-bg .wrap,body.mc-bg section{color:inherit}
+body.mc-bg .toolbar{background:var(--t-bg)!important}
+body.mc-bg h1,body.mc-bg h2,body.mc-bg h3,body.mc-bg .title,body.mc-bg .name,body.mc-bg .L-row h2,body.mc-bg .L-row h3{color:var(--t-ink)!important}
+body.mc-bg .category,body.mc-bg .product,body.mc-bg .empty,body.mc-bg .L-card,body.mc-bg [class*="L-"][class*="-card"]{background:var(--t-card)!important;color:var(--t-ink)!important;border-color:var(--t-line)!important}
+body.mc-bg .category .info,body.mc-bg .product .body{background:transparent;color:var(--t-ink)}
+body.mc-bg .category .info:after{background:transparent!important}
+body.mc-bg .muted,body.mc-bg .count,body.mc-bg .hint,body.mc-bg small,body.mc-bg .L-eyebrow,body.mc-bg .desc{color:var(--t-muted)!important}
+body.mc-bg .search{background-color:var(--t-card)!important;color:var(--t-ink)!important;border:1px solid var(--t-line)!important}
+body.mc-bg .search::placeholder{color:var(--t-muted)}
+body.mc-bg .category-chip{background:var(--t-card)!important;color:var(--t-ink)!important;border-color:var(--t-line)!important}
+body.mc-bg .priceChoice{background:var(--t-card)!important;color:var(--t-ink)!important;border-color:var(--t-line)!important}
+body.mc-bg .qtybtn{background:var(--t-line)!important;color:var(--t-ink)!important}
+body.mc-bg .box,body.mc-bg #mcPdp,body.mc-bg .mc-pdp,body.mc-bg .mc-pdp-body{background:var(--t-bg)!important;color:var(--t-ink)!important}
+body.mc-bg footer,body.mc-bg .foot{color:var(--t-muted)!important;background:transparent!important}
+body.mc-bg .category img,body.mc-bg .product img,body.mc-bg .category-cover,body.mc-bg .category-art{background-color:#fff}
