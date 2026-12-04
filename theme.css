@@ -368,3 +368,8 @@ body.mc-admin #resetPanel,body.mc-admin #createPanel{max-width:560px;margin:60px
 /* trial / subscription banner */
 .mc-trial{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#f0fdfa,#fffbeb);border:1.5px solid #5eead4;border-radius:16px;padding:14px 16px;margin:14px 0 0}.mc-trial.warn{border-color:#fbbf24;background:#fffbeb}.mc-trial.bad{border-color:#fca5a5;background:#fff1f2}.mc-trial-ic{font-size:28px}.mc-trial-tx{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}.mc-trial-tx small{color:var(--muted)}
 .mc-trial-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#trForm{flex-basis:100%}.mc-trial-form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:4px;display:flex;flex-direction:column;gap:6px}
+.ds-bgrow{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.ds-bgl{font-weight:700;font-size:13px}
+.ds-sw{display:flex;gap:6px;flex-wrap:wrap}
+.ds-swb{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0;font-size:14px;line-height:1;color:#64748b}
+.ds-swb.on{box-shadow:0 0 0 3px var(--brand,#0f766e)}

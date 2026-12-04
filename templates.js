@@ -27,13 +27,35 @@
   const keys = list.map(t => t.key);
   const pack = new Set(list.filter(t => t.font).map(t => t.key));
   function get(key) { return list.find(t => t.key === key) || list.find(t => t.key === 'classic'); }
-  function apply(key, color, doc) {
+  /* ---------- custom background colour: derive card, lines and text colours from it ---------- */
+  const VARS = ['--t-bg', '--t-card', '--t-line', '--t-ink', '--t-muted', '--t-head-bg', '--t-head-ink'];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, k) => hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * k));
+  const lum = h => { const [r, g, b] = rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+  function palette(bg) {
+    const dark = lum(bg) < .3;
+    return dark
+      ? { '--t-bg': bg, '--t-card': mix(bg, '#ffffff', .07), '--t-line': mix(bg, '#ffffff', .16), '--t-ink': '#f7f3ec', '--t-muted': mix('#f7f3ec', bg, .42) }
+      : { '--t-bg': bg, '--t-card': lum(bg) > .9 ? '#ffffff' : mix(bg, '#ffffff', .6), '--t-line': mix(bg, '#000000', .1), '--t-ink': '#1c1917', '--t-muted': mix('#1c1917', bg, .45) };
+  }
+  function applyBg(bg, doc) {
+    const body = doc.body; VARS.forEach(v => body.style.removeProperty(v));
+    if (!bg || !/^#[0-9a-f]{6}$/i.test(bg)) return;
+    const cs = doc.defaultView.getComputedStyle(body);
+    const headIsPage = cs.getPropertyValue('--t-head-bg').trim().toLowerCase() === cs.getPropertyValue('--t-bg').trim().toLowerCase();
+    const p = palette(bg.toLowerCase());
+    Object.entries(p).forEach(([k, v]) => body.style.setProperty(k, v));
+    if (headIsPage) { body.style.setProperty('--t-head-bg', bg); body.style.setProperty('--t-head-ink', p['--t-ink']); }
+  }
+  function apply(key, color, doc, bg) {
     doc = doc || document;
     const t = get(key), body = doc.body;
     keys.forEach(k => body.classList.remove('template-' + k));
     body.classList.add('template-' + t.key);
     body.classList.toggle('tpl-pack', pack.has(t.key));
     if (color && /^#[0-9a-f]{6}$/i.test(color)) doc.documentElement.style.setProperty('--brand', color);
+    applyBg(bg, doc);
     if (t.font) {
       let link = doc.getElementById('mcTplFont');
       if (!link) { link = doc.createElement('link'); link.id = 'mcTplFont'; link.rel = 'stylesheet'; doc.head.appendChild(link); }
@@ -44,5 +66,5 @@
     try { doc.dispatchEvent(new CustomEvent('mc:template', { detail: { key: t.key } })); } catch (_) { }
     return t;
   }
-  window.MCTemplates = { list, keys, get, apply, groups: { all: 'All', food: 'Food & sweets', grocery: 'Grocery & markets', retail: 'Small stores', wholesale: 'Wholesale', fashion: 'Fashion, luxury & beauty', tech: 'Tech', general: 'General' } };
+  window.MCTemplates = { list, keys, get, apply, palette, groups: { all: 'All', food: 'Food & sweets', grocery: 'Grocery & markets', retail: 'Small stores', wholesale: 'Wholesale', fashion: 'Fashion, luxury & beauty', tech: 'Tech', general: 'General' } };
 })();

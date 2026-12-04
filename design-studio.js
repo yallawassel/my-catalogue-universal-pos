@@ -5,7 +5,7 @@
   const T = MCTemplates, A = () => window.MCAdmin || {};
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m, e) => (A().setStatus ? A().setStatus(m, e) : alert(m));
-  let group = 'all', pick = null, color = null, ready = false, loadedFor = '', device = 'phone';
+  let bg = '', group = 'all', pick = null, color = null, ready = false, loadedFor = '', device = 'phone';
 
   // Old selects (AI page + hidden legacy select) get every template too.
   const opts = T.list.map(t => `<option value="${t.key}">${esc(t.name)} — ${esc(t.desc.split('.')[0])}</option>`).join('');
@@ -27,17 +27,26 @@
     const saved = A().biz?.catalogue_template || 'classic';
     $('dsGrid').innerHTML = T.list.filter(t => group === 'all' || t.group === group).map(t => `<button type="button" class="ds-card ${t.key === pick ? 'active' : ''} ${t.key === saved ? 'saved' : ''}" data-ds-key="${t.key}" aria-pressed="${t.key === pick}">${mock(t)}<div class="ds-info"><div class="ds-name">${t.icon} ${esc(t.name)}</div><div class="ds-desc">${esc(t.desc)}</div></div></button>`).join('');
     const t = T.get(pick), b = A().biz || {};
-    const dirty = pick !== (b.catalogue_template || 'classic') || (color || '').toLowerCase() !== (b.primary_color || '').toLowerCase();
+    const dirty = pick !== (b.catalogue_template || 'classic') || (color || '').toLowerCase() !== (b.primary_color || '').toLowerCase() || (bg || '') !== (b.bg_color || '');
+    drawBg();
     $('dsCurrent').textContent = `Previewing: ${t.name}${dirty ? ' · not saved yet' : ' · this is your live design'}`;
     $('dsSave').disabled = !dirty;
   }
+  const BGS = [['', 'Template'], ['#ffffff', 'White'], ['#f7f1e8', 'Cream'], ['#fdf2f4', 'Blush'], ['#eef2f7', 'Light grey'], ['#e8f3ee', 'Mint'], ['#0e0e0e', 'Black'], ['#1e293b', 'Navy'], ['#3b2219', 'Chocolate'], ['#0f3b34', 'Emerald'], ['#4a1d2b', 'Burgundy']];
+  function drawBg() {
+    const box = $('dsBgSw'); if (!box) return;
+    const tplBg = (T.get(pick || 'classic').sw || ['#ffffff'])[0];
+    box.innerHTML = BGS.map(([v, n]) => `<button type="button" class="ds-swb ${(bg || '') === v ? 'on' : ''}" data-ds-bg="${v}" title="${n}${v ? '' : ' background'}" style="background:${v || tplBg}">${v ? '' : '↺'}</button>`).join('')
+      + (bg && !BGS.some(([v]) => v === bg) ? `<button type="button" class="ds-swb on" data-ds-bg="${bg}" title="Your colour" style="background:${bg}"></button>` : '');
+    if ($('dsBg') && bg) $('dsBg').value = bg;
+  }
   function send() {
     const f = $('dsFrame');
-    try { f.contentWindow && f.contentWindow.postMessage({ type: 'mc-preview', template: pick, color }, location.origin); } catch (_) { }
+    try { f.contentWindow && f.contentWindow.postMessage({ type: 'mc-preview', template: pick, color, bg }, location.origin); } catch (_) { }
   }
   function frameUrl() {
     const b = A().biz; if (!b) return '';
-    return new URL(`index.html?shop=${encodeURIComponent(b.slug)}&mcpreview=1&tpl=${encodeURIComponent(pick)}&color=${encodeURIComponent(color)}`, location.href).href;
+    return new URL(`index.html?shop=${encodeURIComponent(b.slug)}&mcpreview=1&tpl=${encodeURIComponent(pick)}&color=${encodeURIComponent(color)}&bg=${encodeURIComponent(bg || '')}`, location.href).href;
   }
   function fit() {
     const box = $('dsFrameBox'), stage = $('dsStage'); if (!box || !stage.clientWidth) return;
@@ -48,7 +57,7 @@
   }
   function load() {
     const b = A().biz; if (!b) return;
-    if (!ready) { pick = b.catalogue_template || 'classic'; color = b.primary_color || T.get(pick).color; $('dsColor').value = color; ready = true; renderGroups(); }
+    if (!ready) { pick = b.catalogue_template || 'classic'; color = b.primary_color || T.get(pick).color; $('dsColor').value = color; bg = b.bg_color || ''; ready = true; renderGroups(); }
     render();
     $('dsOpen').href = A().businessUrl ? A().businessUrl() : '#';
     if (loadedFor !== b.id) { loadedFor = b.id; $('dsFrame').src = frameUrl(); }
@@ -64,6 +73,8 @@
     pick = t.key; $('dsColor').value = color; render(); send();
     if (window.innerWidth < 1100) $('dsStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  $('dsBgSw') && $('dsBgSw').addEventListener('click', e => { const c = e.target.closest('[data-ds-bg]'); if (!c) return; bg = c.dataset.dsBg; render(); send(); });
+  $('dsBg') && $('dsBg').addEventListener('input', () => { bg = $('dsBg').value.toLowerCase(); render(); send(); });
   $('dsColor').addEventListener('input', () => { color = $('dsColor').value; render(); send(); });
   $('dsUseColor').addEventListener('click', () => { color = T.get(pick).color; $('dsColor').value = color; render(); send(); });
   document.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => {
@@ -74,9 +85,9 @@
     const b = A().biz; if (!b) return;
     $('dsSave').disabled = true;
     try {
-      const r = await MC.sb.rpc('mc_saas_update_catalogue_design', { p_business_id: b.id, p_template: pick, p_primary_color: color });
+      const r = await MC.sb.rpc('mc_saas_update_catalogue_design', { p_business_id: b.id, p_template: pick, p_primary_color: color, p_bg_color: bg || '' });
       if (r.error) throw r.error;
-      b.catalogue_template = pick; b.primary_color = color.toLowerCase();
+      b.catalogue_template = pick; b.primary_color = color.toLowerCase(); b.bg_color = bg || null;
       if ($('brandColor')) $('brandColor').value = color;
       if ($('aiTemplateSelect')) $('aiTemplateSelect').value = pick;
       render(); toast(`✅ Design saved: ${T.get(pick).name}. Your customers see it now.`);
