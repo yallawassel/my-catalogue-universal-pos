@@ -204,13 +204,27 @@
     const a = r.data || {}, n = v => Number(v || 0).toLocaleString();
     const pct = (x, y) => y ? Math.round(x / y * 100) + '%' : '—';
     const max = Math.max(1, ...(a.by_day || []).map(d => d.visits));
+    const mcSourceName = r => { const v = String(r || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^(www|l|lm|m|mobile|web)\./, '');
+    if (!v || /^direct/.test(v)) return 'Direct / WhatsApp';
+    if (/^(ig|insta|instagram)(\.com)?\b|instagram/.test(v)) return 'Instagram';
+    if (/^(fb|facebook)(\.com)?\b|facebook|^fb\.me/.test(v)) return 'Facebook';
+    if (/whatsapp|^wa(\.me)?$/.test(v)) return 'WhatsApp';
+    if (/tiktok/.test(v)) return 'TikTok';
+    if (/^google|google\./.test(v)) return 'Google';
+    if (/telegram|^t\.me/.test(v)) return 'Telegram';
+    if (/^(t\.co|x\.com|twitter)/.test(v)) return 'X (Twitter)';
+    if (/snapchat/.test(v)) return 'Snapchat';
+    if (/bing\./.test(v)) return 'Bing';
+    if (/^qr|poster/.test(v)) return 'QR code';
+    return v; };
+    const sources = rows => { const m = new Map(); (rows || []).forEach(x => { const k = x.ref ? mcSourceName(x.ref) : 'Direct / WhatsApp'; m.set(k, (m.get(k) || 0) + Number(x.visits || 0)); }); return [...m].map(([ref, visits]) => ({ ref, visits })).sort((a, b) => b.visits - a.visits); };
     const list = (rows, label, val) => rows && rows.length ? rows.map(x => `<div class="an-li"><span>${esc(label(x))}</span><b>${n(val(x))}</b></div>`).join('') : '<p class="hint">No data yet.</p>';
     $('anBody').innerHTML = `<div class="an-kpis">
         <div><b>${n(a.visitors)}</b><span>Visitors</span></div><div><b>${n(a.product_views)}</b><span>Product views</span></div><div><b>${n(a.add_to_cart)}</b><span>Added to cart</span></div>
         <div><b>${n(a.orders)}</b><span>Orders</span></div><div><b>${money(a.revenue)}</b><span>Order value</span></div><div><b>${pct(a.orders, a.visitors)}</b><span>Visitors who ordered</span></div></div>
       <div class="sh-card"><h3>Visits per day</h3><div class="an-bars">${(a.by_day || []).map(d => `<span title="${esc(d.day)}: ${d.visits}" style="height:${Math.max(4, d.visits / max * 100)}%"></span>`).join('') || '<p class="hint">Visits will appear here once customers open your catalogue.</p>'}</div></div>
       <div class="an-cols"><div class="sh-card"><h3>Most viewed products</h3>${list(a.top_products, x => x.name, x => x.views)}</div>
-        <div class="sh-card"><h3>Where visitors come from</h3>${list(a.top_sources, x => x.ref, x => x.visits)}</div>
+        <div class="sh-card"><h3>Where visitors come from</h3>${list(sources(a.top_sources), x => x.ref, x => x.visits)}</div>
         <div class="sh-card"><h3>What customers search for</h3>${list(a.top_searches, x => x.q, x => x.n)}</div></div>`;
   }
   async function exportData(kind) {

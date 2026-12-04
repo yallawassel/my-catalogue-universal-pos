@@ -210,6 +210,7 @@
       if (a === 'close') return close();
       if (a === 'copy') { if (await copy(o.url)) toast(t('Link copied')); return; }
       if (a === 'ig') {
+        w._ig = true;
         const pv = w.querySelector('#mcShPv');
         pv.innerHTML = `<b style="display:block;text-align:start">${esc(t('Share on Instagram'))}</b><div class="mcsh-ig">
           <button type="button" data-a="story">📸 ${esc(t('Story on my page'))}<small>${esc(t('Image + link sticker'))}</small></button>
@@ -218,14 +219,15 @@
           <button type="button" data-a="igbio">🔗 ${esc(t('Put in my bio'))}<small>${esc(t('Link always on my profile'))}</small></button></div>`;
         pv.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return;
       }
+      const igUrl = o.url + (o.url.includes('?') ? '&' : '?') + 'utm_source=instagram';
       if (a === 'igdm') {
-        await copy(o.url);
-        if (navigator.share) { toast(t('Link copied — in Instagram choose “Direct”, pick the person and paste.')); try { await navigator.share({ title, text: msg.replace(o.url, '').trim(), url: o.url }); } catch (_) {} }
+        await copy(igUrl);
+        if (navigator.share) { toast(t('Link copied — in Instagram choose “Direct”, pick the person and paste.')); try { await navigator.share({ title, text: msg.replace(o.url, '').trim(), url: igUrl }); } catch (_) {} }
         else { toast(t('Link copied — open a chat in Instagram and paste it.')); window.open('https://www.instagram.com/direct/inbox/', '_blank', 'noopener'); }
         return;
       }
       if (a === 'igbio') {
-        await copy(o.url);
+        await copy(igUrl);
         const pv = w.querySelector('#mcShPv');
         pv.innerHTML = `<p class="mcsh-tip" style="font-size:14px">✅ ${esc(t('Link copied. In Instagram: Edit profile → Links → Add external link → paste → Done.'))}</p>
           <div class="acts"><a href="https://www.instagram.com/accounts/edit/" target="_blank" rel="noopener">◎ ${esc(t('Open Instagram'))}</a></div>`;
@@ -240,7 +242,7 @@
         const src = blob ? URL.createObjectURL(blob) : r.canvas.toDataURL('image/jpeg', 0.9);
         const file = blob && typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
         const canFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-        if (a !== 'poster') copy(o.url);
+        if (a !== 'poster') copy(w._ig ? igUrl : o.url);
         pv.innerHTML = `<img src="${src}" alt="">
           <div class="acts">${a === 'poster' ? `<button type="button" data-a="print">🖨 ${esc(t('Print'))}</button>` : canFile ? `<button type="button" data-a="sharefile">📤 ${esc(t('Share image'))}</button>` : ''}<a class="sec" href="${src}" download="${esc(name)}">⬇️ ${esc(t('Download'))}</a></div>
           ${a === 'story' ? `<p class="mcsh-tip">💡 ${esc(t('Tip: in an Instagram story tap the sticker icon → “Link” and paste — the link is already copied.'))}<br>${esc(t('On TikTok and Instagram put the link in your bio.'))}</p>` : ''}
