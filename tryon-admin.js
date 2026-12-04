@@ -92,7 +92,7 @@ body:not(.bt-fashion) #toBox{display:none}`;
     return c.toDataURL('image/jpeg', .9).split(',')[1];
   }
   function drawOut() {
-    $('toOut').innerHTML = results.map((u, i) => `<figure><img src="${u}" alt="AI model photo"><figcaption><button type="button" class="btn primary" data-to-add="${i}">＋ Add to photos</button><a class="btn" href="${u}" target="_blank" rel="noopener" style="flex:0 0 auto;padding:7px 9px">↗</a></figcaption></figure>`).join('');
+    $('toOut').innerHTML = results.map((u, i) => `<figure><img src="${u}" alt="AI model photo"><figcaption><button type="button" class="btn primary" data-to-add="${i}">＋ Add to photos</button><button type="button" class="btn" data-to-main="${i}" title="Use as the main photo">⭐ Main</button><a class="btn" href="${u}" target="_blank" rel="noopener" style="flex:0 0 auto;padding:7px 9px">↗</a></figcaption></figure>`).join('');
   }
 
   $('toPickProd').addEventListener('focus', fillProducts);
@@ -104,6 +104,8 @@ body:not(.bt-fashion) #toBox{display:none}`;
   $('toSrcFile').addEventListener('change', () => { file = $('toSrcFile').files[0] || null; if (!file) $('toSrcPick').value = 'main'; drawSrc(); });
   $('pPhoto').addEventListener('change', drawSrc);
   $('toOut').addEventListener('click', e => {
+    const m = e.target.closest('[data-to-main]');
+    if (m) { const u = results[Number(m.dataset.toMain)]; if (window.mcMakeMainPhoto) mcMakeMainPhoto(u).then(ok => { if (ok) { m.textContent = '✓ Main photo'; m.disabled = true; } }); return; }
     const b = e.target.closest('[data-to-add]'); if (!b) return;
     const u = results[Number(b.dataset.toAdd)];
     if (window.mcExtrasAddUrls) { mcExtrasAddUrls([u]); b.textContent = '✓ Added — press Save'; b.disabled = true; }
@@ -120,7 +122,7 @@ body:not(.bt-fashion) #toBox{display:none}`;
       let err = data && data.error;
       if (error && !err) { try { const j = error.context && error.context.json ? await error.context.json() : null; err = (j && j.error) || error.message; } catch (_) { err = error.message; } }
       if (err || !data || !data.image_url) throw Error(err || 'The AI photo could not be made.');
-      results.unshift(data.image_url); drawOut(); msg(`✅ Ready (${data.credits_charged} credits used). Press “Add to photos”, then Save / Update product.`);
+      results.unshift(data.image_url); drawOut(); msg(`✅ Ready (${data.credits_charged} credits used). Press “Add to photos” (then Save / Update product) or “⭐ Main” to show it on the catalogue card.`);
     } catch (e) { msg('⚠️ ' + e.message + (/credit/i.test(e.message) ? ' — ask Raffi to top up your AI credits.' : ''), true); }
     $('toGo').disabled = false; loadCredits();
   });

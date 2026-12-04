@@ -31,7 +31,7 @@
     $('pxOpts').addEventListener('change', e => { if (e.target.matches('[data-opt-type]')) syncOpt(e.target.closest('.px-opt')); });
     drawPresets();
     $('pxOpts').addEventListener('click', e => { const b = e.target.closest('[data-del-opt]'); if (b) b.closest('.px-opt').remove(); });
-    $('pxPhotos').addEventListener('click', e => { const b = e.target.closest('[data-del-photo]'); if (b) { photos.splice(Number(b.dataset.delPhoto), 1); drawPhotos(); } });
+    $('pxPhotos').addEventListener('click', e => { const m = e.target.closest('[data-main-photo]'); if (m) { window.mcMakeMainPhoto(photos[Number(m.dataset.mainPhoto)]); return; } const b = e.target.closest('[data-del-photo]'); if (b) { photos.splice(Number(b.dataset.delPhoto), 1); drawPhotos(); } });
     $('pxPhotoInput').onchange = () => upload();
   }
   /* option types: choice (pick one) · multi (pick any) · text (customer writes) · number · date */
@@ -75,7 +75,20 @@
       <button type="button" class="btn" data-del-opt title="Remove">✕</button>`;
     $('pxOpts').appendChild(d); syncOpt(d);
   }
-  function drawPhotos() { $('pxPhotos').innerHTML = photos.map((u, i) => `<span><img src="${esc(u)}" alt=""><button type="button" data-del-photo="${i}" title="Remove">✕</button></span>`).join('') || '<small class="hint">No extra photos yet.</small>'; }
+  function drawPhotos() { $('pxPhotos').innerHTML = photos.map((u, i) => `<span><img src="${esc(u)}" alt=""><button type="button" data-del-photo="${i}" title="Remove">✕</button><button type="button" class="px-main" data-main-photo="${i}" title="Use as the main photo (shown on the catalogue card)">⭐</button></span>`).join('') || '<small class="hint">No extra photos yet.</small>'; }
+  // ⭐ make an extra photo the main one (the old main photo moves into the extra photos)
+  window.mcMakeMainPhoto = async url => {
+    const id = $('productId') && $('productId').value, b = biz();
+    if (!id || !b) { alert('Save the product first, then choose its main photo.'); return false; }
+    const p = (window.MCAdmin && MCAdmin.products || []).find(x => x.id === id) || {};
+    const old = p.image || null;
+    photos = photos.filter(u => u !== url); if (old && !photos.includes(old)) photos.unshift(old); photos = photos.slice(0, 11);
+    const r = await sb().from('mc_saas_products').update({ image: url, images: photos, updated_at: new Date().toISOString() }).eq('id', id).eq('business_id', b.id);
+    if (r.error) { alert(r.error.message); return false; }
+    p.image = url; p.images = photos.slice(); drawPhotos();
+    $('pxPhotoHint').textContent = '⭐ Main photo changed — customers see it on the catalogue now.';
+    return true;
+  };
   async function upload(list) {
     const files = Array.isArray(list) ? list : [...$('pxPhotoInput').files]; if (!files.length) return;
     const b = biz(); if (!b) return;
