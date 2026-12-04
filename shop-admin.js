@@ -22,18 +22,58 @@
       <div><label for="pDescAr">Arabic description</label><textarea id="pDescAr" dir="rtl" rows="2" placeholder="الوصف بالعربي"></textarea></div></div>
       <label>More photos (up to 11)</label><div class="px-photos" id="pxPhotos"></div>
       <input id="pxPhotoInput" type="file" accept="image/*" multiple><small class="hint" id="pxPhotoHint">The main photo stays first. Customers swipe through all photos on the product page.</small>
-      <label style="margin-top:12px">Options the customer must choose</label><div id="pxOpts"></div>
-      <button type="button" class="btn" id="pxAddOpt">＋ Add an option (e.g. Size, Color, Flavor)</button></details>`;
+      <label style="margin-top:12px">Options for the customer</label><small class="hint">Choices (size, colour), add-ons, a message, number of guests, a date… Customers fill them on the product page and you see them in the order.</small>
+      <div class="px-presets" id="pxPresets"></div><div id="pxOpts"></div>
+      <button type="button" class="btn" id="pxAddOpt">＋ Add an option</button></details>`;
     anchor.insertAdjacentElement('afterend', box);
-    $('pxAddOpt').onclick = () => addOpt('', '');
+    $('pxAddOpt').onclick = () => addOpt('', '', 'choice', true);
+    $('pxPresets').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (!b) return; const o = PRESETS_ALL[b.dataset.preset]; if (o) addOpt(o.name, (o.values || []).join(', '), o.type, o.required !== false); });
+    $('pxOpts').addEventListener('change', e => { if (e.target.matches('[data-opt-type]')) syncOpt(e.target.closest('.px-opt')); });
+    drawPresets();
     $('pxOpts').addEventListener('click', e => { const b = e.target.closest('[data-del-opt]'); if (b) b.closest('.px-opt').remove(); });
     $('pxPhotos').addEventListener('click', e => { const b = e.target.closest('[data-del-photo]'); if (b) { photos.splice(Number(b.dataset.delPhoto), 1); drawPhotos(); } });
     $('pxPhotoInput').onchange = () => upload();
   }
-  function addOpt(name, values) {
+  /* option types: choice (pick one) · multi (pick any) · text (customer writes) · number · date */
+  const OPT_TYPES = [['choice', 'Pick one'], ['multi', 'Pick several (add-ons)'], ['text', 'Customer writes'], ['number', 'Number'], ['date', 'Date']];
+  const PRESETS_ALL = {
+    size: { name: 'Size', values: ['S', 'M', 'L', 'XL'], type: 'choice' }, colour: { name: 'Colour', values: ['Black', 'White'], type: 'choice' },
+    psize: { name: 'Size', values: ['Small', 'Medium', 'Large'], type: 'choice' }, addons: { name: 'Add-ons', values: ['Extra cheese', 'Extra sauce', 'No onions'], type: 'multi', required: false },
+    note: { name: 'Special request', type: 'text', required: false }, guests: { name: 'Number of guests', type: 'number' }, evdate: { name: 'Event date', type: 'date' },
+    menu: { name: 'Menu', values: ['Menu A', 'Menu B'], type: 'choice' }, cakemsg: { name: 'Message on the cake', type: 'text', required: false },
+    giftmsg: { name: 'Message on the gift', type: 'text', required: false }, pack: { name: 'Packaging', values: ['Box', 'Tray', 'Basket'], type: 'choice' },
+    deldate: { name: 'Delivery date', type: 'date', required: false }, material: { name: 'Material', values: ['Gold 18K', 'Silver 925'], type: 'choice' },
+    ringsize: { name: 'Ring size', values: ['6', '7', '8', '9'], type: 'choice' }, engrave: { name: 'Engraving', type: 'text', required: false },
+    perso: { name: 'Personalisation (name, text)', type: 'text', required: false }, needby: { name: 'Needed by', type: 'date', required: false },
+    shade: { name: 'Shade', values: ['Light', 'Medium', 'Dark'], type: 'choice' }, storage: { name: 'Storage', values: ['128 GB', '256 GB'], type: 'choice' },
+    flavour: { name: 'Flavour', values: ['Chocolate', 'Vanilla'], type: 'choice' }
+  };
+  const PRESETS_BY_TYPE = {
+    restaurant: ['psize', 'addons', 'note'], catering: ['guests', 'evdate', 'menu', 'note'], bakery: ['psize', 'flavour', 'cakemsg', 'deldate'],
+    sweets: ['giftmsg', 'pack', 'flavour', 'deldate'], fashion: ['size', 'colour'], jewelry: ['material', 'ringsize', 'engrave'],
+    handmade: ['colour', 'perso', 'needby'], beauty: ['shade', 'psize'], electronics: ['colour', 'storage'], '': ['size', 'colour', 'note']
+  };
+  const PRESET_LABEL = { size: '👕 Size', colour: '🎨 Colour', psize: '📏 Size', addons: '➕ Add-ons', note: '📝 Special request', guests: '👥 Guests', evdate: '📅 Event date', menu: '🍽️ Menu', cakemsg: '🎂 Cake message', giftmsg: '🎁 Gift message', pack: '📦 Packaging', deldate: '📅 Delivery date', material: '💍 Material', ringsize: '⭕ Ring size', engrave: '✍️ Engraving', perso: '✍️ Personalisation', needby: '📅 Needed by', shade: '🎨 Shade', storage: '💾 Storage', flavour: '🍓 Flavour' };
+  function drawPresets() {
+    const el = $('pxPresets'); if (!el) return;
+    const t = (biz() && biz().business_type) || '';
+    const list = PRESETS_BY_TYPE[t] || PRESETS_BY_TYPE[''];
+    el.innerHTML = '<small class="hint">Quick add:</small> ' + list.map(k => `<button type="button" class="px-chip" data-preset="${k}">${PRESET_LABEL[k] || k}</button>`).join('');
+  }
+  window.mcDrawOptPresets = drawPresets;
+  function syncOpt(row) {
+    const ty = row.querySelector('[data-opt-type]').value, v = row.querySelector('[data-opt-values]');
+    v.hidden = !['choice', 'multi'].includes(ty);
+    v.placeholder = ty === 'multi' ? 'Add-ons, separated by commas (Extra cheese, No onions)' : 'Choices, separated by commas (S, M, L)';
+  }
+  function addOpt(name, values, type, required) {
     const d = document.createElement('div'); d.className = 'px-opt';
-    d.innerHTML = `<input data-opt-name placeholder="Option name (Size)" value="${esc(name)}"><input data-opt-values placeholder="Choices, separated by commas (S, M, L)" value="${esc(values)}"><button type="button" class="btn" data-del-opt title="Remove">✕</button>`;
-    $('pxOpts').appendChild(d);
+    d.innerHTML = `<input data-opt-name placeholder="Option name (Size)" value="${esc(name)}">
+      <select data-opt-type>${OPT_TYPES.map(([k, l]) => `<option value="${k}"${k === (type || 'choice') ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <input data-opt-values placeholder="Choices, separated by commas (S, M, L)" value="${esc(values)}">
+      <label class="px-req"><input type="checkbox" data-opt-req${required === false ? '' : ' checked'}> Required</label>
+      <button type="button" class="btn" data-del-opt title="Remove">✕</button>`;
+    $('pxOpts').appendChild(d); syncOpt(d);
   }
   function drawPhotos() { $('pxPhotos').innerHTML = photos.map((u, i) => `<span><img src="${esc(u)}" alt=""><button type="button" data-del-photo="${i}" title="Remove">✕</button></span>`).join('') || '<small class="hint">No extra photos yet.</small>'; }
   async function upload(list) {
@@ -52,18 +92,26 @@
     $('pxPhotoInput').value = '';
   }
   // Extra photos picked together with the main photo (product-photos.js).
+  window.mcExtrasAddUrls = urls => { extrasBox(); urls.forEach(u => { if (photos.length < 11 && !photos.includes(u)) photos.push(u); }); drawPhotos(); const d = $('pxBox') && $('pxBox').querySelector('details'); if (d) d.open = true; };
   window.mcExtrasAddFiles = files => { extrasBox(); if ($('pxBox')) { const d = $('pxBox').querySelector('details'); if (d) d.open = true; return upload([...files]); } };
   window.mcExtrasFill = p => {
     extrasBox(); if (!$('pxBox')) return;
     $('pNameAr').value = (p && p.name_ar) || ''; $('pDescAr').value = (p && p.description_ar) || '';
     photos = (p && Array.isArray(p.images)) ? p.images.slice(0, 11) : []; drawPhotos();
-    $('pxOpts').innerHTML = ''; ((p && Array.isArray(p.options)) ? p.options : []).forEach(o => addOpt(o.name, (o.values || []).join(', ')));
+    $('pxOpts').innerHTML = ''; ((p && Array.isArray(p.options)) ? p.options : []).forEach(o => addOpt(o.name, (o.values || []).join(', '), o.type || 'choice', o.required !== false));
+    drawPresets();
     $('pxPhotoHint').textContent = 'The main photo stays first. Customers swipe through all photos on the product page.';
   };
   window.mcExtrasPayload = () => {
     if (!$('pxBox')) return {};
-    const options = [...$('pxOpts').querySelectorAll('.px-opt')].map(r => ({ name: r.querySelector('[data-opt-name]').value.trim().slice(0, 40), values: [...new Set(r.querySelector('[data-opt-values]').value.split(/[,،]/).map(s => s.trim()).filter(Boolean))].slice(0, 30) })).filter(o => o.name || o.values.length);
-    if (options.some(o => !o.name || !o.values.length)) throw Error('Each option needs a name and at least one choice.');
+    const options = [...$('pxOpts').querySelectorAll('.px-opt')].map(r => {
+      const type = r.querySelector('[data-opt-type]').value || 'choice', listy = type === 'choice' || type === 'multi';
+      const o = { name: r.querySelector('[data-opt-name]').value.trim().slice(0, 40), values: listy ? [...new Set(r.querySelector('[data-opt-values]').value.split(/[,،]/).map(s => s.trim()).filter(Boolean))].slice(0, 30) : [] };
+      if (type !== 'choice') o.type = type;
+      if (!r.querySelector('[data-opt-req]').checked) o.required = false;
+      return o;
+    }).filter(o => o.name || o.values.length);
+    if (options.some(o => !o.name || ((!o.type || o.type === 'multi') && !o.values.length))) throw Error('Each option needs a name, and “Pick one / Pick several” options need at least one choice.');
     return { name_ar: $('pNameAr').value.trim() || null, description_ar: $('pDescAr').value.trim() || null, images: photos.slice(0, 11), options };
   };
 

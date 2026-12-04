@@ -27,7 +27,7 @@
     'Discount code': 'رمز الخصم', 'Apply': 'تطبيق', 'Payment': 'الدفع', 'Cash on delivery': 'الدفع عند الاستلام', 'Subtotal': 'المجموع الفرعي',
     'Delivery fee': 'رسوم التوصيل', 'Free': 'مجاني', 'Discount': 'الخصم', 'Track my order': 'تتبّع طلبي', 'Pay online now': 'ادفع أونلاين الآن',
     'Options': 'الخيارات', 'Choose…': 'اختر…', 'You may also like': 'قد يعجبك أيضًا', 'Share': 'مشاركة', 'Link copied': 'تم نسخ الرابط', 'Back': 'رجوع',
-    'Please choose': 'يرجى اختيار',
+    'Please choose': 'يرجى اختيار', 'Please fill in': 'يرجى تعبئة', 'optional': 'اختياري', 'Write here…': 'اكتب هون…',
     'Send my order by': 'أرسل طلبي عبر', 'WhatsApp': 'واتساب', 'Phone call': 'اتصال هاتفي', 'Telegram': 'تيليغرام', 'Here, on this page': 'هنا من الصفحة',
     'Send order': 'أرسل الطلب', 'Send order by Telegram': 'أرسل الطلب على تيليغرام', 'Send order, then call': 'أرسل الطلب ثم اتصل',
     'Order received!': 'تم استلام طلبك!', 'Order number': 'رقم الطلب', 'will contact you on': 'سيتواصل معك على', 'Call the shop now': 'اتصل بالمحل الآن',
@@ -123,8 +123,17 @@
 
   /* ---------- product page ---------- */
   function gallery(p) { return [...new Set([p.image, ...(Array.isArray(p.images) ? p.images : [])].filter(Boolean))]; }
-  function optionList(p) { return (Array.isArray(p.options) ? p.options : []).filter(o => o && o.name && Array.isArray(o.values) && o.values.length); }
+  const FREE_OPT = ['text', 'number', 'date'];
+  function optionList(p) { return (Array.isArray(p.options) ? p.options : []).filter(o => o && o.name && (FREE_OPT.includes(o.type) || (Array.isArray(o.values) && o.values.length))); }
   function needsOptions(p) { return optionList(p).length > 0; }
+  function optField(o, i) {
+    const req = o.required !== false, star = req ? ' *' : ` <small>(${t('optional')})</small>`;
+    if (o.type === 'multi') return `<div class="mc-opt mc-opt-multi" data-optbox="${i}"><span>${esc(o.name)}${star}</span><div class="mc-opt-chips">${o.values.map(v => `<label><input type="checkbox" data-optm="${i}" value="${esc(v)}"><b>${esc(v)}</b></label>`).join('')}</div></div>`;
+    if (o.type === 'text') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="text" data-opt="${i}" maxlength="120" placeholder="${esc(t('Write here…'))}"></label>`;
+    if (o.type === 'number') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="number" inputmode="numeric" min="1" step="1" data-opt="${i}"></label>`;
+    if (o.type === 'date') return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><input type="date" data-opt="${i}" min="${new Date().toISOString().slice(0, 10)}"></label>`;
+    return `<label class="mc-opt"><span>${esc(o.name)}${star}</span><select data-opt="${i}"><option value="">${t('Choose…')}</option>${o.values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`;
+  }
   function meta(attr, key, val) {
     let m = document.querySelector(`meta[${attr}="${key}"]`);
     if (!m) { m = document.createElement('meta'); m.setAttribute(attr, key); document.head.appendChild(m); }
@@ -149,7 +158,7 @@
     let el = $('mcPdp'); if (el) return el;
     el = document.createElement('section'); el.id = 'mcPdp'; el.className = 'mc-pdp'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     document.body.appendChild(el);
-    el.addEventListener('click', onPdpClick); el.addEventListener('change', e => { if (e.target.matches('.mc-opt select')) e.target.classList.remove('bad'); });
+    el.addEventListener('click', onPdpClick); el.addEventListener('change', e => { if (e.target.matches('.mc-opt select, .mc-opt input')) { e.target.classList.remove('bad'); const bx = e.target.closest('.mc-opt-multi'); if (bx) bx.classList.remove('bad'); } });
     return el;
   }
   let cur = null, curUnit = 1, curQty = 1;
@@ -175,7 +184,7 @@
       <div class="mc-pdp-info"><div class="mc-pdp-cat">${esc(p.category || '')}</div><h2>${esc(p.name)}</h2>
       ${p.soldOut ? `<div class="mc-pdp-out">${t('Out of stock')}</div>` : (p.stockStatus === 'low_stock' ? `<div class="mc-pdp-low">${t('Low stock')}</div>` : '')}
       ${units.length ? `<div class="mc-pdp-units">${units.map(([l, v, u, was]) => `<button type="button" data-unit-pdp="${u}" class="${curUnit === u ? 'on' : ''}"><span>${esc(l)}</span><b>${fmt(v)}</b>${was ? `<s>${fmt(was)}</s>` : ''}</button>`).join('')}</div>` : `<p class="mc-pdp-quote">${t('Price on request')}</p>`}
-      ${opts.map((o, i) => `<label class="mc-opt"><span>${esc(o.name)}</span><select data-opt="${i}"><option value="">${t('Choose…')}</option>${o.values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`).join('')}
+      ${opts.map((o, i) => optField(o, i)).join('')}
       ${p.soldOut ? '' : `<div class="mc-pdp-buy"><div class="mc-pdp-qty"><button type="button" data-q="-1">−</button><b id="mcPdpQty">${curQty}</b><button type="button" data-q="1">+</button></div>
         <button type="button" class="mc-pdp-add" data-pdp="add">${quote ? t('Ask on WhatsApp') : t('＋ Add to cart')}</button></div>`}
       ${p.description ? `<div class="mc-pdp-desc">${esc(p.description).replace(/\n/g, '<br>')}</div>` : ''}
@@ -266,10 +275,19 @@
     }
     if (b.dataset.pdp === 'add') {
       const opts = optionList(p), picked = [];
-      for (const sel of $('mcPdp').querySelectorAll('select[data-opt]')) {
-        const o = opts[Number(sel.dataset.opt)];
-        if (!sel.value) { sel.classList.add('bad'); sel.focus(); S().toast(t('Please choose') + ' ' + o.name); return; }
-        picked.push(o.name + ': ' + sel.value);
+      const root = $('mcPdp');
+      for (let i = 0; i < opts.length; i++) {
+        const o = opts[i], req = o.required !== false;
+        let val = '';
+        if (o.type === 'multi') { val = [...root.querySelectorAll(`[data-optm="${i}"]:checked`)].map(x => x.value).join(' + '); }
+        else { const el = root.querySelector(`[data-opt="${i}"]`); val = el ? String(el.value || '').trim().replace(/[\r\n,]+/g, ' ') : ''; }
+        if (!val) {
+          if (!req) continue;
+          const el = root.querySelector(`[data-opt="${i}"]`) || root.querySelector(`[data-optbox="${i}"]`);
+          if (el) { el.classList.add('bad'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) el.focus(); }
+          S().toast(t(o.type === 'text' || o.type === 'number' || o.type === 'date' ? 'Please fill in' : 'Please choose') + ' ' + o.name); return;
+        }
+        picked.push(o.name + ': ' + val);
       }
       if (S().add(p, curUnit, curQty, picked.join(', '))) { if (history.state && history.state.mcOverlay === 'pdp') history.back(); else closePdp(); }
     }

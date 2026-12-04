@@ -58,6 +58,9 @@
     // new product: start with the unit that fits the business
     const l1 = $('pLabel1'); if (t && t.unit && l1 && !$('productId').value && (l1.value === 'Box' || !l1.value)) { l1.value = t.unit; l1.dispatchEvent(new Event('input', { bubbles: true })); }
     current = type;
+    if (window.mcDrawOptPresets) window.mcDrawOptPresets();
+    document.body.classList.toggle('bt-fashion', type === 'fashion');
+    document.dispatchEvent(new CustomEvent('mc:biztype', { detail: { type } }));
   }
 
   // New products get the right default unit (resetProduct writes "Box").

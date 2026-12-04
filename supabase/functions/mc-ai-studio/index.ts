@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // My Catalogue — AI Studio (v10)
-// Actions: chat · generate_image · edit_image · pro_photo (bulk "phone photo → catalogue photo")
+// Actions: chat · generate_image · edit_image · pro_photo (bulk "phone photo → catalogue photo") · try_on (garment → photo of a model wearing it)
 // Credits are deducted before the provider call and refunded automatically on failure.
 // Real provider cost (from OpenAI usage) is stored on every image job for margin reports.
 
@@ -49,8 +49,8 @@ Deno.serve(async (req) => {
   const action = String(body.action || "");
   const businessId = String(body.business_id || "");
   let prompt = String(body.prompt || "").trim();
-  if (!["chat", "generate_image", "edit_image", "pro_photo"].includes(action)) return json({ error: "Unsupported AI action." }, 400);
-  if (action === "pro_photo" && !prompt) prompt = String(body.product_name || "product").slice(0, 200);
+  if (!["chat", "generate_image", "edit_image", "pro_photo", "try_on"].includes(action)) return json({ error: "Unsupported AI action." }, 400);
+  if ((action === "pro_photo" || action === "try_on") && !prompt) prompt = String(body.product_name || "product").slice(0, 200);
   if (!businessId || !prompt || prompt.length > 5000) return json({ error: "Business and prompt are required. Prompts must be under 5,000 characters." }, 400);
   const { data: membership, error: memberError } = await admin.from("mc_saas_members").select("business_id,role").eq("business_id", businessId).eq("user_id", userData.user.id).maybeSingle();
   if (memberError || !membership) return json({ error: "You do not have access to this business." }, 403);
@@ -66,11 +66,12 @@ Deno.serve(async (req) => {
   const credits = action === "chat" ? 1
     : action === "generate_image" ? Math.max(1, Number(env("AI_IMAGE_GENERATE_CREDITS", "2")))
     : action === "edit_image" ? Math.max(1, Number(env("AI_IMAGE_EDIT_CREDITS", "3")))
+    : action === "try_on" ? Math.max(1, Number(env("AI_TRY_ON_CREDITS", "3")))
     : proQuality === "high" ? Math.max(1, Number(env("AI_PRO_PHOTO_HIGH_CREDITS", "2"))) : Math.max(1, Number(env("AI_PRO_PHOTO_CREDITS", "1")));
 
   // Validate the uploaded photo before charging anything
   let binary: Uint8Array | null = null, mime = "image/jpeg";
-  if (action === "edit_image" || action === "pro_photo") {
+  if (action === "edit_image" || action === "pro_photo" || action === "try_on") {
     const b64 = String(body.image_base64 || "");
     mime = String(body.image_mime || "image/jpeg");
     if (!b64 || b64.length > 14_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(mime)) return json({ error: "Upload a JPEG, PNG or WebP photo smaller than 10 MB. No credits were deducted." }, 400);
@@ -103,12 +104,25 @@ Deno.serve(async (req) => {
         `Remove the original background and surroundings, hands and clutter. Place the product on ${bg}, centred, filling about 80% of a square frame, ` +
         `with even soft studio lighting, accurate colours, sharp focus and a subtle natural shadow under it. No props, no extra objects, no added text or watermarks.`;
       quality = proQuality;
+    } else if (action === "try_on") {
+      const pick = (v: unknown, ok: Record<string, string>, d: string) => ok[String(v)] || ok[d];
+      const who = pick(body.model, { woman: "an adult woman", man: "an adult man", girl: "a girl about 8 years old", boy: "a boy about 8 years old", plus_woman: "an adult plus-size woman", plus_man: "an adult plus-size man" }, "woman");
+      const look = pick(body.look, { mediterranean: "Mediterranean / Middle-Eastern features", fair: "fair skin", medium: "medium olive skin", dark: "dark skin", asian: "East-Asian features" }, "mediterranean");
+      const pose = pick(body.pose, { front: "standing, facing the camera, relaxed natural pose", walk: "walking naturally towards the camera", side: "three-quarter angle, one hand on the hip", sit: "sitting on a simple stool" }, "front");
+      const bgk = pick(body.background, { studio: "a seamless light-grey photo studio background", white: "a seamless pure white studio background", street: "a softly blurred city street in daylight", boutique: "a softly blurred bright clothing boutique", beach: "a softly blurred sunny beach" }, "studio");
+      const framing = String(body.framing) === "half" ? "framed from the head to the hips" : "full body, head to shoes, in frame";
+      const kind = String(body.product_name || "").slice(0, 120);
+      imagePrompt = `Professional fashion e-commerce photograph of ${who} with ${look}, ${pose}, ${framing}, on ${bgk}. ` +
+        `The model is wearing EXACTLY the clothing item shown in the input image${kind ? ` (${kind})` : ""}: keep its exact colour, fabric texture, pattern, print, logos, buttons, cut, length and details — do not redesign or change it. ` +
+        `Choose simple neutral matching pieces for anything the item does not cover. Realistic body proportions and natural skin, natural soft studio lighting, sharp focus, photorealistic, magazine quality. ` +
+        `The model is fully and modestly dressed. No text, no watermark, no extra people. The person is fictional and must not resemble any real or famous person.`;
+      quality = String(body.quality) === "high" ? "high" : "medium";
     } else {
       imagePrompt = `Create a professional ecommerce catalogue photograph. Product brief: ${prompt}. Preserve the real product identity, proportions, packaging, labels and printed text when an input image is supplied. Do not invent brand names, certifications, sizes or claims. Use clean premium commercial lighting, accurate colors, a simple uncluttered background and a square composition suitable for a product catalogue.`;
     }
     let imageResponse: Response;
     if (binary) {
-      const form = new FormData(); form.append("model", imageModel); form.append("prompt", imagePrompt); form.append("size", "1024x1024"); form.append("quality", quality); form.append("output_format", "webp");
+      const form = new FormData(); form.append("model", imageModel); form.append("prompt", imagePrompt); form.append("size", action === "try_on" ? "1024x1536" : "1024x1024"); form.append("quality", quality); form.append("output_format", "webp");
       form.append("image", new Blob([binary as BlobPart], { type: mime }), "source-image." + (mime.split("/")[1] || "jpg"));
       imageResponse = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_API_KEY}` }, body: form });
     } else {

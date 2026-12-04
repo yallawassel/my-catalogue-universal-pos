@@ -598,3 +598,10 @@ body.mc-bg .qtybtn{background:var(--t-line)!important;color:var(--t-ink)!importa
 body.mc-bg .box,body.mc-bg #mcPdp,body.mc-bg .mc-pdp,body.mc-bg .mc-pdp-body{background:var(--t-bg)!important;color:var(--t-ink)!important}
 body.mc-bg footer,body.mc-bg .foot{color:var(--t-muted)!important;background:transparent!important}
 body.mc-bg .category img,body.mc-bg .product img,body.mc-bg .category-cover,body.mc-bg .category-art{background-color:#fff}
+.mc-opt input[type=text],.mc-opt input[type=number],.mc-opt input[type=date]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border-radius:10px;border:1px solid rgba(0,0,0,.2);font:inherit;background:#fff;color:#111}
+.mc-opt input.bad,.mc-opt-multi.bad{border-color:#c0392b;box-shadow:0 0 0 3px rgba(192,57,43,.18);border-radius:10px}
+.mc-opt small{font-weight:500;opacity:.65}
+.mc-opt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mc-opt-chips label{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(0,0,0,.18);border-radius:999px;padding:7px 12px;cursor:pointer;background:#fff;color:#111;font-weight:600}
+.mc-opt-chips label:has(input:checked){border-color:var(--brand,#0f766e);background:color-mix(in srgb,var(--brand,#0f766e) 12%,#fff)}
+.mc-opt-chips input{accent-color:var(--brand,#0f766e);margin:0}
