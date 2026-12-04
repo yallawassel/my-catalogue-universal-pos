@@ -1,8 +1,8 @@
 {
   "id": "../../index.html?shop=sport-chic",
-  "name": "SPORT CHIC",
-  "short_name": "SPORT CHIC",
-  "description": "SPORT CHIC — catalogue & orders",
+  "name": "STYLISH",
+  "short_name": "STYLISH",
+  "description": "STYLISH — catalogue & orders",
   "lang": "en",
   "dir": "auto",
   "start_url": "../../index.html?shop=sport-chic",
@@ -10,7 +10,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#173f35",
+  "theme_color": "#111111",
   "icons": [
     {
       "src": "icon-192.png?v=e65de53b96",
