@@ -27,6 +27,9 @@
 <hr><h2>💸 Payment instructions shown to clients</h2>
 <textarea id="crInstructions" rows="4" style="width:100%"></textarea>
 <button class="primary" id="crSaveInstructions">Save instructions</button>
+<hr><h2>💰 AI profit by month</h2>
+<p class="hint">Money in = credit packs you marked as paid. OpenAI cost = what the photos and chats really cost you (estimated from OpenAI list prices — check it against your OpenAI bill). Profit = money in − OpenAI cost.</p>
+<div id="aiProfit"><p class="hint">Loading…</p></div>
 <hr><h2>📊 AI usage & real cost (last 30 days)</h2>
 <div id="crUsage"></div>
 </section>
@@ -89,4 +92,19 @@ new MutationObserver(()=>{clearTimeout(window.__modT);window.__modT=setTimeout(d
 const box=document.createElement('div');box.id='hqAlerts';box.style.margin='12px 0';const main=document.querySelector('main');if(main)main.prepend(box);
 let biz=null;const go=async(n)=>{try{const s=(await MC.sb.auth.getSession()).data.session;if(!s){if(n<40)setTimeout(()=>go(n+1),1500);return}const r=await MC.sb.from('mc_saas_members').select('business_id').eq('user_id',s.user.id).limit(1);biz=r.data&&r.data[0]&&r.data[0].business_id;if(biz&&window.MCAlerts)MCAlerts.mount(box,()=>biz)}catch(_){}};go(0);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(!standalone){const h=document.createElement('div');h.className='card';h.style.cssText='display:flex;gap:12px;align-items:center;background:#16302c;color:#fff';const ios=/iphone|ipad/i.test(navigator.userAgent);h.innerHTML='<img src="icon-hq-192.png" width="48" height="48" style="border-radius:12px"><div style="flex:1"><b>Install Raffi HQ on this phone</b><br><small>'+(ios?'Safari: tap Share ⬆️ then “Add to Home Screen”.':'Chrome: tap ⋮ then “Install app” / “Add to Home screen”.')+'</small></div>';let dp=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;const b=document.createElement('button');b.textContent='Install';b.className='primary';b.style.width='auto';b.onclick=async()=>{dp.prompt();await dp.userChoice;h.remove()};h.appendChild(b)});if(main)main.prepend(h)}})();</script>
+<script>
+(()=>{const $=id=>document.getElementById(id);const box=$('aiProfit');if(!box||!window.MC||!MC.sb)return;
+const usd=v=>'$'+Number(v||0).toFixed(2),c4=v=>'$'+Number(v||0).toFixed(Number(v)<1?3:2);
+const mon=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+async function load(){const r=await MC.sb.rpc('mc_saas_platform_ai_profit',{p_months:12});if(r.error){box.innerHTML='<p class="hint">'+MC.esc(r.error.message)+'</p>';return}
+const rows=r.data||[],T=rows.reduce((a,x)=>{['money_in','openai_cost','profit','credits_sold','credits_used','photos','chats','free_credits'].forEach(k=>a[k]=(a[k]||0)+Number(x[k]||0));return a},{});
+const per=T.photos?T.openai_cost/T.photos:0;
+box.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 12px">'+
+[['💵 Money in (12 months)',usd(T.money_in)],['🤖 OpenAI cost',c4(T.openai_cost)],['✅ Profit',usd(T.profit)],['📸 Photos made',T.photos+(per?' · '+c4(per)+' each':'')]].map(([a,b])=>'<div style="border:1px solid #dde9e6;border-radius:14px;padding:10px 12px;background:#fff"><small style="color:#627a76">'+a+'</small><div style="font-size:20px;font-weight:800">'+b+'</div></div>').join('')+'</div>'+
+'<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;color:#627a76"><th>Month</th><th>Money in</th><th>Packs</th><th>Credits sold</th><th>Free credits</th><th>Credits used</th><th>Photos</th><th>Chats</th><th>OpenAI cost</th><th>Profit</th></tr>'+
+rows.filter(x=>Number(x.money_in)||Number(x.credits_used)||Number(x.free_credits)).map(x=>'<tr style="border-top:1px solid #eef3f2"><td><b>'+mon(x.month)+'</b></td><td>'+usd(x.money_in)+'</td><td>'+x.packs_sold+'</td><td>'+x.credits_sold+'</td><td>'+x.free_credits+'</td><td>'+x.credits_used+'</td><td>'+x.photos+'</td><td>'+x.chats+'</td><td>'+c4(x.openai_cost)+'</td><td style="font-weight:800;color:'+(Number(x.profit)<0?'#b3261e':'#15803d')+'">'+usd(x.profit)+'</td></tr>').join('')+'</table></div>'+
+(T.free_credits?'<p class="hint">Free credits (welcome gifts, tests) were used without money in — that is why a month can show a small loss.</p>':'');}
+let tries=0;(function wait(){if(document.getElementById('dash')&&!document.getElementById('dash').classList.contains('hidden'))load();else if(++tries<120)setTimeout(wait,1000)})();
+})();
+</script>
 </body></html>
