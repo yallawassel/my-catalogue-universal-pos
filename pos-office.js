@@ -77,7 +77,7 @@
   /* ================= ONLINE ORDERS ================= */
   async function loadOrders() {
     try {
-      const r = await sb.from('mc_saas_orders').select('*').eq('business_id', P.biz.id).in('order_status', ['new', 'confirmed', 'preparing', 'out_for_delivery']).order('created_at', { ascending: false }).limit(100);
+      const r = await sb.from('mc_saas_orders').select('*').eq('business_id', P.biz.id).in('order_status', ['new', 'confirmed', 'preparing', 'ready', 'out_for_delivery']).order('created_at', { ascending: false }).limit(100);
       if (r.error) throw r.error;
       const list = r.data || [];
       $('ordersBadge').hidden = !list.length; $('ordersBadge').textContent = list.length;

@@ -23,6 +23,15 @@
     wholesale: { icon: '📦', en: 'Wholesale / distributor', ar: 'تاجر جملة وتوزيع', tpl: 'wholesale', hide: [], unit: 'Box' },
     other: { icon: '✨', en: 'Other — show everything', ar: 'غير هيك — كل شي', tpl: 'classic', hide: [] }
   };
+  /* admin menu pages each type does not need (a shop linked to its own POS keeps the POS pages) */
+  const POSPAGES = ['connector', 'pos'];
+  const NAV_HIDE = {
+    restaurant: [...POSPAGES, 'stock'], catering: [...POSPAGES, 'stock'], bakery: [...POSPAGES, 'stock'], sweets: [...POSPAGES, 'stock'],
+    handmade: [...POSPAGES, 'stock'], fashion: POSPAGES, jewelry: POSPAGES, beauty: POSPAGES, electronics: []
+  };
+  /* types that usually take orders for a date (pre-orders) */
+  const PREORDER_TYPES = ['catering', 'sweets', 'bakery', 'handmade'];
+  window.MCBizNav = { NAV_HIDE, PREORDER_TYPES };
   const GROUPS = { barcode: ['pBarcode'], sku: ['pSku'], posid: ['pPosId'], unit1: ['pLabel1'], unit2: ['pLabel2', 'pPrice2', 'pSale2', 'pWs2'], wholesale: ['pWs1', 'pWs2'] };
   window.MCBizTypes = TYPES;
 
@@ -42,7 +51,7 @@
   }
   const css = document.createElement('style');
   css.textContent = Object.keys(Object.assign({ pieces: 1, variants: 1 }, GROUPS)).map(g => `body.bt-no-${g} [data-bt~="${g}"]{display:none!important}`).join('\n') +
-    `\n.bt-card{margin:14px 0;padding:14px;border:1px solid var(--line,#dde9e6);border-radius:16px;background:var(--soft,#f6fbfa)}.bt-card select{width:100%}.bt-card .hint{margin:6px 0 0}`;
+    `\n.bt-card{margin:14px 0;padding:14px;border:1px solid var(--line,#dde9e6);border-radius:16px;background:var(--soft,#f6fbfa)}.bt-card select{width:100%}.bt-card .hint{margin:6px 0 0}.bt-tpl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px;border-radius:12px;background:#fff;border:1px dashed var(--line,#cfe3de)}.bt-tpl span{flex:1;min-width:200px;font-size:14px}`;
   document.head.appendChild(css);
 
   let current = undefined;
@@ -61,6 +70,7 @@
     current = type;
     if (window.mcDrawOptPresets) window.mcDrawOptPresets();
     document.body.classList.toggle('bt-fashion', type === 'fashion');
+    applyNav(type);
     document.dispatchEvent(new CustomEvent('mc:biztype', { detail: { type } }));
   }
 
@@ -71,6 +81,20 @@
     Object.defineProperty(l1, 'value', { configurable: true, get() { return native.get.call(l1); },
       set(v) { const t = TYPES[current]; const swap = v === 'Box' && t && t.unit && !$('productId').value; native.set.call(l1, swap ? t.unit : v); if (swap) setTimeout(() => l1.dispatchEvent(new Event('input', { bubbles: true })), 0); } });
   })();
+
+  /* ---------- admin menu: only the pages this business needs ---------- */
+  let showAll = false; try { showAll = localStorage.getItem('raffi-nav-all') === '1'; } catch (_) {}
+  function applyNav(type) {
+    const A = window.MCAdmin, b = A && A.biz, ext = b && b.main_system === 'external';
+    const hide = showAll ? [] : (NAV_HIDE[type] || []).filter(p => !(ext && POSPAGES.includes(p)));
+    document.querySelectorAll('.mc-side .mc-nav[data-page]').forEach(el => { el.hidden = hide.includes(el.dataset.page); });
+    document.querySelectorAll('.mc-side .mc-nav-group').forEach(g => { // hide a group title left with no visible page
+      let n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains('mc-nav-group') && !n.classList.contains('mc-side-foot')) { if (n.classList.contains('mc-nav') && !n.hidden) any = true; n = n.nextElementSibling; }
+      g.hidden = !any;
+    });
+    const tg = $('btShowAll'); if (tg) { tg.checked = showAll; tg.closest('label').hidden = !(NAV_HIDE[type] || []).length; }
+  }
 
   /* ---------- sign-up: ask the type ---------- */
   (() => {
@@ -89,16 +113,39 @@
     let card = $('btCard');
     if (!card) {
       card = document.createElement('div'); card.id = 'btCard'; card.className = 'bt-card';
-      card.innerHTML = `<label for="btSelect"><b>Type of business</b></label><select id="btSelect"></select><p class="hint">Shows only the product fields your business needs. Nothing is deleted — choose “Other” to see everything again.</p>`;
+      card.innerHTML = `<label for="btSelect"><b>Type of business</b></label><select id="btSelect"></select><p class="hint">Shows only the product fields and menu pages your business needs, and suggests the catalogue design that fits it. Nothing is deleted — choose “Other” to see everything again.</p>
+        <div id="btTpl" class="bt-tpl" hidden></div>
+        <label class="sh-check" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="btShowAll" style="width:auto"> Show every page in the menu anyway</label>`;
+      $('btShowAll').addEventListener('change', () => { showAll = $('btShowAll').checked; try { localStorage.setItem('raffi-nav-all', showAll ? '1' : '0'); } catch (_) {} applyNav(current); });
+      $('btTpl').addEventListener('click', async e => {
+        const go = e.target.closest('[data-use-tpl]'); if (!go) return;
+        const A = window.MCAdmin, b = A && A.biz, key = go.dataset.useTpl; if (!b || !window.MCTemplates) return;
+        go.disabled = true;
+        const col = MCTemplates.get(key).color;
+        const d = await MC.sb.rpc('mc_saas_update_catalogue_design', { p_business_id: b.id, p_template: key, p_primary_color: col, p_bg_color: '' });
+        if (d.error) { go.disabled = false; (A.setStatus || alert)('Could not change the design: ' + d.error.message, true); return; }
+        b.catalogue_template = key; b.primary_color = col; tplOffer(b);
+        (A.setStatus || (() => {}))('🎨 Your catalogue now uses the “' + MCTemplates.get(key).name + '” design. You can fine-tune it in Storefront design.');
+      });
       anchor.insertAdjacentElement('afterend', card);
       $('btSelect').addEventListener('change', async () => {
         const v = $('btSelect').value, A = window.MCAdmin, biz = A && A.biz; if (!biz) return;
         const r = await MC.sb.rpc('mc_saas_set_business_type', { p_business_id: biz.id, p_type: v });
         if (r.error) { (A.setStatus || alert)('Could not save: ' + r.error.message, true); return; }
-        biz.business_type = v || null; applyType(v); (A.setStatus || (() => {}))('✅ Business type saved: ' + (TYPES[v] ? TYPES[v].en : 'everything shown'));
+        biz.business_type = v || null; applyType(v); tplOffer(biz); (A.setStatus || (() => {}))('✅ Business type saved: ' + (TYPES[v] ? TYPES[v].en : 'everything shown') + (PREORDER_TYPES.includes(v) && !(biz.preorder_settings && biz.preorder_settings.enabled) ? ' · Tip: turn on Pre-orders in Delivery & payments.' : ''));
       });
     }
     $('btSelect').innerHTML = `<option value=""${b.business_type ? '' : ' selected'}>Not set — show everything</option>` + options(b.business_type || '');
+    tplOffer(b); applyNav(b.business_type || '');
+  }
+  /* suggest the design that fits the type (one tap), when the shop uses another one */
+  function tplOffer(b) {
+    const box = $('btTpl'); if (!box || !window.MCTemplates) return;
+    const t = TYPES[b.business_type], key = t && t.tpl;
+    if (!key || key === 'classic' || b.catalogue_template === key) { box.hidden = true; return; }
+    const tp = MCTemplates.get(key);
+    box.hidden = false;
+    box.innerHTML = `<span>${tp.icon} Suggested design for ${esc(t.en)}: <b>${esc(tp.name)}</b> — ${esc(tp.desc)}</span><button type="button" class="btn primary" data-use-tpl="${key}">Use this design</button>`;
   }
 
   /* ---------- keep in step with the loaded business ---------- */

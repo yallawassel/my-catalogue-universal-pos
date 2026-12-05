@@ -24,7 +24,8 @@
       <input id="pxPhotoInput" type="file" accept="image/*" multiple><small class="hint" id="pxPhotoHint">The main photo stays first. Customers swipe through all photos on the product page.</small>
       <label style="margin-top:12px">Options for the customer</label><small class="hint">Choices (size, colour), add-ons, a message, number of guests, a date… Customers fill them on the product page and you see them in the order.</small>
       <div class="px-presets" id="pxPresets"></div><div id="pxOpts"></div>
-      <button type="button" class="btn" id="pxAddOpt">＋ Add an option</button></details>`;
+      <button type="button" class="btn" id="pxAddOpt">＋ Add an option</button>
+      <div id="pxLeadWrap" hidden><label for="pxLead" style="margin-top:12px">📅 Days needed to prepare this product <small class="hint">(pre-orders — leave empty to use the shop setting)</small></label><input id="pxLead" type="number" min="0" max="365" step="1" placeholder="Shop setting"></div></details>`;
     anchor.insertAdjacentElement('afterend', box);
     $('pxAddOpt').onclick = () => addOpt('', '', 'choice', true);
     $('pxPresets').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (!b) return; const o = PRESETS_ALL[b.dataset.preset]; if (o) addOpt(o.name, (o.values || []).join(', '), o.type, o.required !== false); });
@@ -112,7 +113,7 @@
     $('pNameAr').value = (p && p.name_ar) || ''; $('pDescAr').value = (p && p.description_ar) || '';
     photos = (p && Array.isArray(p.images)) ? p.images.slice(0, 11) : []; drawPhotos();
     $('pxOpts').innerHTML = ''; ((p && Array.isArray(p.options)) ? p.options : []).forEach(o => addOpt(o.name, (o.values || []).join(', '), o.type || 'choice', o.required !== false));
-    drawPresets();
+    drawPresets(); leadField(p);
     $('pxPhotoHint').textContent = 'The main photo stays first. Customers swipe through all photos on the product page.';
   };
   window.mcExtrasPayload = () => {
@@ -125,15 +126,68 @@
       return o;
     }).filter(o => o.name || o.values.length);
     if (options.some(o => !o.name || ((!o.type || o.type === 'multi') && !o.values.length))) throw Error('Each option needs a name, and “Pick one / Pick several” options need at least one choice.');
-    return { name_ar: $('pNameAr').value.trim() || null, description_ar: $('pDescAr').value.trim() || null, images: photos.slice(0, 11), options };
+    const lead = $('pxLead') && !$('pxLeadWrap').hidden ? { lead_days: $('pxLead').value.trim() === '' ? null : Math.min(365, Math.max(0, Math.floor(Number($('pxLead').value) || 0))) } : {};
+    return { ...lead, name_ar: $('pNameAr').value.trim() || null, description_ar: $('pDescAr').value.trim() || null, images: photos.slice(0, 11), options };
   };
+
+  function leadField(p) {
+    const w = $('pxLeadWrap'); if (!w) return;
+    const s = biz() && biz().preorder_settings; w.hidden = !(s && s.enabled);
+    $('pxLead').value = p && p.lead_days != null ? p.lead_days : '';
+    $('pxLead').placeholder = 'Shop setting: ' + ((s && s.lead_days) ?? 1) + ' day(s)';
+  }
+
+  /* ------------------- Pre-orders & deposit (V40) ------------------- */
+  let poClosed = [];
+  function preorderCard() {
+    const el = $('poAdmin'); if (!el) return;
+    const b = biz(), s = Object.assign({ enabled: false, lead_days: 1, deposit_on: true, deposit_kind: 'percent', deposit_value: 30, max_per_day: null, ask_occasion: true, closed: [], note: '' }, b.preorder_settings || {});
+    poClosed = (s.closed || []).filter(d => d >= new Date().toISOString().slice(0, 10)).sort();
+    el.innerHTML = `<div class="sh-card po-card"><h3>📅 Pre-orders &amp; deposit (عربون)</h3>
+      <p class="hint">For orders prepared for a date: events, gift boxes, trays, cakes… The customer picks the date at checkout, sees the deposit and how to pay it. The order comes on WhatsApp and is saved in <b>Orders</b>.</p>
+      <label class="sh-check po-big"><input type="checkbox" id="poOn"> Customers choose the date they need their order (all products)</label>
+      <div id="poMore"><div class="grid">
+        <div><label for="poLead">Days needed to prepare (minimum)</label><input id="poLead" type="number" min="0" max="365" step="1"><small class="hint">0 = same day. A product can need more days (set it on the product).</small></div>
+        <div><label for="poMax">Max orders per day (optional)</label><input id="poMax" type="number" min="1" step="1" placeholder="No limit"><small class="hint">When a day is full, customers must pick another day.</small></div></div>
+        <label class="sh-check"><input type="checkbox" id="poDep"> Ask a deposit to confirm the order <small class="hint">(untick if you prefer to agree with each customer yourself)</small></label>
+        <div class="grid" id="poDepBox"><div><label for="poKind">Deposit</label><select id="poKind"><option value="percent">% of the order</option><option value="amount">Fixed amount</option></select></div>
+          <div><label for="poVal">Value</label><input id="poVal" type="number" min="0" step="0.01"></div></div>
+        <label class="sh-check"><input type="checkbox" id="poOcc"> Ask the occasion (wedding, baptism, birthday…)</label>
+        <label>Days you are closed / fully booked</label><div class="row"><input id="poDay" type="date" style="max-width:220px"><button type="button" class="btn" id="poAddDay">＋ Close this day</button></div><div id="poDays" class="po-days"></div>
+        <label for="poNote">Note shown to customers (optional)</label><input id="poNote" maxlength="300" placeholder="e.g. Orders for weddings: please book 2 weeks before.">
+        <p class="hint">💳 The deposit is paid with the Whish / OMT details you fill in <b>Payment methods</b> below. Mark it paid in <b>Orders</b>.</p></div>
+      <button type="button" class="btn primary" id="poSave">Save pre-order settings</button></div>`;
+    $('poOn').checked = !!s.enabled; $('poLead').value = s.lead_days ?? 1; $('poMax').value = s.max_per_day ?? '';
+    $('poDep').checked = s.deposit_on !== false; $('poKind').value = s.deposit_kind === 'amount' ? 'amount' : 'percent'; $('poVal').value = s.deposit_value ?? 30;
+    $('poOcc').checked = s.ask_occasion !== false; $('poNote').value = s.note || '';
+    const sync = () => { $('poMore').hidden = !$('poOn').checked; $('poDepBox').hidden = !$('poDep').checked; };
+    $('poOn').onchange = sync; $('poDep').onchange = sync; sync(); drawDays();
+    $('poAddDay').onclick = () => { const v = $('poDay').value; if (v && !poClosed.includes(v)) { poClosed.push(v); poClosed.sort(); drawDays(); } $('poDay').value = ''; };
+    $('poDays').onclick = e => { const x = e.target.closest('[data-day]'); if (x) { poClosed = poClosed.filter(d => d !== x.dataset.day); drawDays(); } };
+    $('poSave').onclick = savePreorder;
+    if (!$('poAdminCss')) { const c = document.createElement('style'); c.id = 'poAdminCss'; c.textContent = '.po-card{border:2px solid #0d9488}.po-big{font-weight:700}.po-days{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.po-days span{background:#fee2e2;color:#991b1b;border-radius:20px;padding:4px 10px;font-size:13px}.po-days button{border:0;background:none;cursor:pointer;color:inherit}'; document.head.appendChild(c); }
+  }
+  function drawDays() {
+    const nice = d => d.split('-').reverse().join('/');
+    $('poDays').innerHTML = poClosed.length ? poClosed.map(d => `<span>${nice(d)} <button type="button" data-day="${d}" title="Open again">✕</button></span>`).join('') : '<small class="hint">No closed days.</small>';
+  }
+  async function savePreorder() {
+    const b = biz();
+    if ($('poDep').checked && !(Number($('poVal').value) > 0)) return say('Enter the deposit value, or untick the deposit.', true);
+    const settings = { enabled: $('poOn').checked, lead_days: $('poLead').value, max_per_day: $('poMax').value, deposit_on: $('poDep').checked, deposit_kind: $('poKind').value, deposit_value: $('poVal').value, ask_occasion: $('poOcc').checked, closed: poClosed, note: $('poNote').value.trim() };
+    const r = await sb().rpc('mc_saas_save_preorder_settings', { p_business_id: b.id, p_settings: settings });
+    if (r.error) return say(r.error.message, true);
+    b.preorder_settings = r.data; leadField(null);
+    const pm = b.pay_methods || {};
+    say(r.data.enabled ? '✓ Pre-orders are on.' + (r.data.deposit_on && !pm.whish && !pm.omt ? ' Tip: fill your Whish or OMT details below so customers know how to pay the deposit.' : '') : '✓ Pre-orders are off.');
+  }
 
   /* ------------------- Delivery & payments page ------------------- */
   let zones = [], codes = [];
   function shopPage() {
     const sec = $('mcShopPage'); if (!sec || !biz()) return;
     const b = biz(), pm = b.pay_methods || {};
-    sec.innerHTML = `<h2>🚚 Delivery, discounts &amp; payments</h2>
+    sec.innerHTML = `<h2>🚚 Delivery, discounts &amp; payments</h2><div id="poAdmin"></div>
       <div class="sh-card"><h3>🌍 Catalogue language</h3><p class="hint">Customers can switch between English and Arabic at any time. Choose what they see first.</p>
         <div class="grid"><div><label for="shLang">Language customers see first</label><select id="shLang"><option value="en">English</option><option value="ar">العربية (right to left)</option></select></div>
         <div><label for="shDescAr">Arabic catalogue description</label><input id="shDescAr" dir="rtl" placeholder="وصف المتجر بالعربي"></div></div>
@@ -164,6 +218,7 @@
     $('shSave').onclick = saveSettings; $('shAddZone').onclick = () => { zones.push({ id: null, name: '', name_ar: '', fee: 0, free_over: null, min_order: null, eta: '', is_active: true }); drawZones(); };
     $('shZones').addEventListener('click', zoneClick); $('shAddCode').onclick = addCode; $('shCodes').addEventListener('click', codeClick);
     $('shCats').addEventListener('change', async e => { const i = e.target.closest('[data-cat]'); if (!i) return; const r = await sb().rpc('mc_saas_set_category_ar', { p_business_id: b.id, p_name: i.dataset.cat, p_name_ar: i.value }); say(r.error ? r.error.message : '✓ Arabic name saved for ' + i.dataset.cat, !!r.error); });
+    preorderCard();
     loadShop();
   }
   async function loadShop() {

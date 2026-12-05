@@ -33,7 +33,7 @@
     'Order received!': 'تم استلام طلبك!', 'Order number': 'رقم الطلب', 'will contact you on': 'سيتواصل معك على', 'Call the shop now': 'اتصل بالمحل الآن',
     'Your order is copied. Paste it in the Telegram chat with': 'تم نسخ طلبك. الصقه في محادثة تيليغرام مع', 'and press Send.': 'واضغط إرسال.',
     'Open Telegram': 'افتح تيليغرام', 'Copy my order again': 'انسخ طلبي مرة ثانية', 'Saving your order…': 'جارٍ حفظ طلبك…', 'Please choose your delivery area.': 'يرجى اختيار منطقة التوصيل.', 'Order status': 'حالة الطلب',
-    'New': 'جديد', 'Confirmed': 'مؤكد', 'Preparing': 'قيد التحضير', 'On the way': 'في الطريق', 'Delivered': 'تم التسليم', 'Cancelled': 'ملغى',
+    'New': 'جديد', 'Confirmed': 'مؤكد', 'Preparing': 'قيد التحضير', 'Ready': 'جاهز', 'On the way': 'في الطريق', 'Delivered': 'تم التسليم', 'Cancelled': 'ملغى',
     'Order not found. Check the link you received.': 'الطلب غير موجود. تحقّق من الرابط.', 'Back to the catalogue': 'العودة إلى الكتالوج',
     'Sold out': 'نفد', 'from': 'ابتداءً من', 'Menu': 'القائمة', 'Delivery': 'التوصيل', 'Pickup available': 'استلام من المحل', 'Free delivery': 'توصيل مجاني', 'Order on WhatsApp': 'اطلب على واتساب',
     'Bank transfer': 'تحويل مصرفي', 'Card / online payment': 'بطاقة / دفع أونلاين', 'Whish Money': 'Whish Money', 'OMT': 'OMT', 'Quantity': 'الكمية'
@@ -45,8 +45,8 @@
     [/^See all (.*)$/, m => 'عرض الكل ' + m[1]], [/^Shop (.*)$/, m => 'تسوّق ' + m[1]], [/^Discover (.*)$/, m => 'اكتشف ' + m[1]],
     [/^(.*) \+ prices to confirm$/, m => m[1] + ' + أسعار للتأكيد'], [/^Location added\. Accuracy about (\d+) m\.$/, m => 'تمت إضافة الموقع. الدقة حوالي ' + m[1] + ' م.']
   ];
-  const STATUS = ['new', 'confirmed', 'preparing', 'out_for_delivery', 'delivered'];
-  const STATUS_LABEL = { new: 'New', confirmed: 'Confirmed', preparing: 'Preparing', out_for_delivery: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled' };
+  const STATUS = ['new', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered'];
+  const STATUS_LABEL = { new: 'New', confirmed: 'Confirmed', preparing: 'Preparing', ready: 'Ready', out_for_delivery: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled' };
   let lang = 'en', zones = [], disc = null, pay = 'cash', chan = '', zone = '', session = '', lastTitle = '', ready = false;
   const $ = id => document.getElementById(id);
   const S = () => window.MCShop;
@@ -375,6 +375,7 @@
       ${pms.length > 1 ? `<div class="mc-pay"><b>${t('Payment')}</b>${pms.map(([v, l, info], i) => `<label class="mc-pay-opt"><input type="radio" name="mcPay" value="${v}" ${i ? '' : 'checked'}> <span>${esc(l)}${info ? `<small>${esc(info)}</small>` : ''}</span></label>`).join('')}</div>` : ''}
       <div id="mcSum" class="mc-sum"></div>`;
     box.prepend(div);
+    if (window.MCPreorder) MCPreorder.mount(div);
     zone = zones.length ? '' : 'delivery';
     $('mcZone').onchange = e => { zone = e.target.value; $('mcZoneHint').textContent = zone === 'pickup' && biz.pickup_address ? '📍 ' + biz.pickup_address : ''; const addr = $('address'); if (addr) addr.closest('label').style.display = zone === 'pickup' ? 'none' : ''; totals(); };
     $('mcCodeBtn').onclick = applyCode; $('mcCode').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } };
@@ -396,18 +397,21 @@
   function totals() {
     const sum = $('mcSum'); if (!sum || !S()) return;
     const c = calc(), f = S().fmt;
-    sum.innerHTML = `<div><span>${t('Subtotal')}</span><b>${f(c.sub)}</b></div>${zone && zone !== 'pickup' && zone !== 'delivery' ? `<div><span>${t('Delivery fee')}</span><b>${c.fee ? f(c.fee) : t('Free')}</b></div>` : ''}${c.d ? `<div class="mc-sum-d"><span>${t('Discount')}</span><b>−${f(c.d)}</b></div>` : ''}`;
+    sum.innerHTML = `<div><span>${t('Subtotal')}</span><b>${f(c.sub)}</b></div>${zone && zone !== 'pickup' && zone !== 'delivery' ? `<div><span>${t('Delivery fee')}</span><b>${c.fee ? f(c.fee) : t('Free')}</b></div>` : ''}${c.d ? `<div class="mc-sum-d"><span>${t('Discount')}</span><b>−${f(c.d)}</b></div>` : ''}${window.MCPreorder ? MCPreorder.summaryRows(c.total) : ''}`;
+    if (window.MCPreorder) MCPreorder.refresh();
     const tot = $('cartTotal'); if (tot) tot.textContent = f(c.total) + ((S().cart || []).some(x => x.quote) ? (lang === 'ar' ? ' + أسعار للتأكيد' : ' + prices to confirm') : '');
   }
   // called by index.html when the customer presses Send (must stay synchronous)
   function orderExtras() {
     if ($('mcZone') && !zone) { $('mcZone').focus(); return { error: t('Please choose your delivery area.') }; }
     const c = calc(), id = uuid(), token = uuid(), biz = S().biz;
+    const pre = window.MCPreorder ? MCPreorder.extras(c.total) : { payload: {} };
+    if (pre.error) return { error: pre.error };
     const pm = payMethods().find(x => x[0] === pay) || ['cash', t('Cash on delivery'), ''];
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('shop', biz.slug); u.searchParams.set('order', id); u.searchParams.set('t', token);
     ev('checkout');
-    return { payload: { id, public_token: token, delivery_zone_id: c.z ? c.z.id : null, discount_code: disc ? disc.code : null, payment_method: zone === 'pickup' ? pm[0] + ' · pickup' : pm[0], language: lang },
-      total: c.total, trackUrl: u.href, pay: pm, calc: c };
+    return { payload: { id, public_token: token, delivery_zone_id: c.z ? c.z.id : null, discount_code: disc ? disc.code : null, payment_method: zone === 'pickup' ? pm[0] + ' · pickup' : pm[0], language: lang, ...pre.payload },
+      total: c.total, trackUrl: u.href, pay: pm, calc: c, pre };
   }
   function waLines(x, saved) {
     if (!x || !x.calc) return [];
@@ -417,6 +421,7 @@
     if (c.d) out.push((ar ? 'الخصم' : 'Discount') + ' (' + disc.code + '): −' + f(c.d));
     else if (disc && disc.kind === 'free_delivery') out.push((ar ? 'رمز الخصم: ' : 'Discount code: ') + disc.code);
     out.push((ar ? 'الدفع: ' : 'Payment: ') + x.pay[1] + (x.pay[2] ? ' — ' + x.pay[2] : ''));
+    if (window.MCPreorder) out.push(...MCPreorder.waLines(x.pre));
     if (saved) out.push((ar ? 'تتبّع الطلب: ' : 'Track order: ') + x.trackUrl);
     return out;
   }
@@ -439,7 +444,7 @@
     if (!o) { el.innerHTML = `<div class="mc-track"><p>${t('Order not found. Check the link you received.')}</p><a class="mc-tracklink" href="${esc(home)}">${t('Back to the catalogue')}</a></div>`; return; }
     const i = STATUS.indexOf(o.status), cancelled = o.status === 'cancelled';
     el.innerHTML = `<div class="mc-track"><div class="mc-track-biz">${S().biz.logo_url ? `<img src="${esc(S().biz.logo_url)}" alt="">` : ''}<b>${esc(S().biz.company_name)}</b></div><h2>${t('Order status')} · #${esc(o.order_number || '')}</h2>
-      ${cancelled ? `<div class="mc-pdp-out">${t('Cancelled')}</div>` : `<ol class="mc-steps">${STATUS.map((s, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${t(STATUS_LABEL[s])}</li>`).join('')}</ol>`}
+      ${cancelled ? `<div class="mc-pdp-out">${t('Cancelled')}</div>` : `<ol class="mc-steps">${STATUS.map((s, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${t(STATUS_LABEL[s])}</li>`).join('')}</ol>`}${window.MCPreorder ? MCPreorder.trackHtml(o) : ''}
       <div class="mc-track-items">${(o.items || []).map(x => `<div><span>${esc(x.quantity)} × ${esc(x.name)} <small>${esc(x.unit || '')}${x.options ? ' · ' + esc(x.options) : ''}</small></span><b>${x.line_total != null ? f(x.line_total) : t('Price on request')}</b></div>`).join('')}</div>
       <div class="mc-sum"><div><span>${t('Subtotal')}</span><b>${f(o.subtotal)}</b></div>${Number(o.delivery_fee) ? `<div><span>${t('Delivery fee')}${o.delivery_zone ? ' · ' + esc(o.delivery_zone) : ''}</span><b>${f(o.delivery_fee)}</b></div>` : ''}${Number(o.discount_amount) ? `<div class="mc-sum-d"><span>${t('Discount')}</span><b>−${f(o.discount_amount)}</b></div>` : ''}<div class="mc-sum-t"><span>${t('Total:')}</span><b>${f(o.total)}</b></div></div>
       <small class="desc">${new Date(o.created_at).toLocaleString(lang === 'ar' ? 'ar-LB' : undefined)}</small>
