@@ -214,7 +214,11 @@ body.mc-admin #resetPanel,body.mc-admin #createPanel{max-width:560px;margin:60px
   .mc-hero{padding:20px}
   .mc-hero h2{font-size:21px}
   .mc-top .mc-hide-sm{display:none}
+  .mc-top{gap:8px}
+  .mc-top .mc-view-store{padding:8px 11px;white-space:nowrap}
 }
+.mc-only-sm{display:none}
+@media (max-width:560px){.mc-top .mc-only-sm{display:inline}}
 
 /* labelled inline product fields */
 .mc-mini{display:block;margin:0!important;font-size:11px!important;font-weight:700;color:var(--muted)!important;text-transform:uppercase;letter-spacing:.04em}

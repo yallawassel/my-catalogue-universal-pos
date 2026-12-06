@@ -20,7 +20,7 @@
 #adminDashboard .dashboard-intro{margin:0 0 15px;color:#637269;line-height:1.5}
 @media(max-width:700px){.admin-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.admin-tile{min-height:120px;padding:13px}}
 @media(max-width:390px){.admin-board{grid-template-columns:1fr}.admin-tile{min-height:unset}}
-</style><link rel="stylesheet" href="theme.css?v=46"><link rel="manifest" href="./manifest.webmanifest">
+</style><link rel="stylesheet" href="theme.css?v=47"><link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="stylesheet" href="shop-admin.css?v=47"><style>.rf-lock{margin:4px 0 14px;display:grid;gap:8px}.rf-lock-set{margin:12px 0 16px;max-width:560px}.rf-lock-h{font-size:13px;font-weight:700;color:#475569}.rf-lock-o{display:flex;gap:10px;align-items:center;border:1.5px solid #dbe4e2;border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff;margin:0}.rf-lock-o input{width:18px;height:18px;margin:0;flex:none;accent-color:#0f766e}.rf-lock-o span{display:block;line-height:1.3}.rf-lock-o b{display:block;font-size:14px}.rf-lock-o small{color:#64748b;font-size:12px}.rf-lock-o:has(input:checked){border-color:#0f766e;background:#ecfdf8}</style><script>window.MCInstallName='Raffi Admin';window.MCInstallIcon='apple-touch-icon.png';window.MCInstallSub='Install Raffi admin on this phone or computer';window.MCInstallSubAr='نزّل رفّي كتطبيق على تلفونك أو الكمبيوتر';window.MCInstallWhat='Free · no app store needed · opens straight to your shop admin';window.MCInstallBarText='Install Raffi admin as an app'</script><script src="install-guide.js?v=3"></script></head><body class="mc-admin"><main class="wrap"><div id="status" class="status" role="status">Connecting…</div>
 <script>
@@ -136,7 +136,7 @@
    <button class="mc-burger" id="mcBurger" type="button" aria-label="Open menu">☰</button>
    <h1 id="mcPageTitle">Dashboard</h1>
    <span class="pill mc-hide-sm" id="mcPublishPill">…</span>
-   <a class="btn ghost mc-hide-sm" id="mcViewStore" target="_blank" rel="noopener">👁 View store</a>
+   <a class="btn ghost mc-view-store" id="mcViewStore" target="_blank" rel="noopener">👁 <span class="mc-hide-sm">View store</span><span class="mc-only-sm">Catalogue</span></a>
    <button class="btn primary" type="button" data-page="product">＋ <span class="mc-hide-sm">Add product</span></button>
   </div>
   <div class="mc-content" id="mcContent">
