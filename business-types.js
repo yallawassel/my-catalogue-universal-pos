@@ -10,27 +10,30 @@
   // hide groups: barcode, sku, posid, unit1 (unit name, price stays), unit2, pieces, wholesale
   const TYPES = {
     restaurant: { icon: '🍽️', en: 'Restaurant / snack', ar: 'مطعم / سناك', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'variants'], unit: 'Portion', unit1: 'Size / portion', unit2: 'Optional second size (e.g. Large)', name: 'Chicken shawarma plate', desc: 'Ingredients / details', descPh: 'Ingredients, spicy level, allergens…', hint: SIMPLE },
-    catering: { icon: '🥂', en: 'Catering & events', ar: 'كيترينغ ومناسبات', tpl: 'restaurant', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'variants'], unit: 'Person', unit1: 'Priced per', unit2: 'Optional second option (e.g. Tray of 20)', name: 'Wedding buffet — menu A', desc: 'Menu / what is included', descPh: 'Dishes, minimum guests, service, delivery and set-up…', hint: SIMPLE },
+    catering: { icon: '🥂', en: 'Catering & events', ar: 'كيترينغ ومناسبات', tpl: 'events', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'variants'], unit: 'Person', unit1: 'Priced per', unit2: 'Optional second option (e.g. Tray of 20)', name: 'Wedding buffet — menu A', desc: 'Menu / what is included', descPh: 'Dishes, minimum guests, service, delivery and set-up…', hint: SIMPLE },
     bakery: { icon: '🥐', en: 'Bakery & café', ar: 'فرن وكافيه', tpl: 'bakery', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale'], unit: 'Piece', unit1: 'Sold by', unit2: 'Optional box (e.g. Box of 12)', name: 'Butter croissant', desc: 'Details', descPh: 'Ingredients, size, allergens…', hint: SIMPLE },
     sweets: { icon: '🍫', en: 'Sweets & chocolate', ar: 'حلو وشوكولا', tpl: 'chocolate', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1'], unit: 'Piece', unit2: 'Optional box / tray (e.g. Box of 24)', name: 'Chocolate gift box', desc: 'Details', descPh: 'Flavours, decoration, message on the gift, made-to-order time…', hint: SIMPLE },
     fashion: { icon: '👗', en: 'Clothes & fashion', ar: 'تياب وفاشن', tpl: 'fashion', hide: ['posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: 'Linen summer dress', desc: 'Details', descPh: 'Sizes, colours, material, fit, care…', hint: SIMPLE },
     jewelry: { icon: '💍', en: 'Jewellery & accessories', ar: 'مجوهرات وإكسسوار', tpl: 'luxury', hide: ['barcode', 'posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: '18K gold ring', desc: 'Details', descPh: 'Material, karat, weight, stones, size…', hint: SIMPLE },
-    handmade: { icon: '🕯️', en: 'Handmade & home crafts', ar: 'شغل يدوي وشغل بيت', tpl: 'boutique', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: 'Hand-painted candle', desc: 'Details', descPh: 'Materials, size, colours, made-to-order time, personalisation…', hint: SIMPLE },
+    handmade: { icon: '🕯️', en: 'Handmade & home crafts', ar: 'شغل يدوي وشغل بيت', tpl: 'gifts', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: 'Hand-painted candle', desc: 'Details', descPh: 'Materials, size, colours, made-to-order time, personalisation…', hint: SIMPLE },
     beauty: { icon: '💄', en: 'Beauty & pharmacy', ar: 'تجميل وصيدلية', tpl: 'beauty', hide: ['posid', 'pieces', 'wholesale', 'unit1'], unit: 'Piece', unit2: 'Optional pack (e.g. Pack of 3)', name: 'Vitamin C serum 30 ml', desc: 'Details', descPh: 'Brand, size, skin type, how to use…', hint: SIMPLE },
     electronics: { icon: '📱', en: 'Electronics & phones', ar: 'إلكترونيات وتلفونات', tpl: 'electronics', hide: ['posid', 'pieces', 'wholesale', 'unit1', 'unit2'], unit: 'Piece', name: 'Wireless earbuds', desc: 'Details', descPh: 'Brand, model, colour, warranty, specifications…', hint: SIMPLE },
     minimarket: { icon: '🏪', en: 'Mini market / dekkene', ar: 'دكانة وميني ماركت', tpl: 'minimarket', hide: ['wholesale'], unit: 'Piece', unit2: 'Optional second unit (e.g. Pack of 6)' },
     supermarket: { icon: '🛒', en: 'Supermarket', ar: 'سوبرماركت', tpl: 'supermarket', hide: [], unit: 'Piece' },
     wholesale: { icon: '📦', en: 'Wholesale / distributor', ar: 'تاجر جملة وتوزيع', tpl: 'wholesale', hide: [], unit: 'Box' },
+    gifts: { icon: '🎁', en: 'Gifts & occasions', ar: 'هدايا ومناسبات', tpl: 'gifts', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1'], unit: 'Piece', unit2: 'Optional size (e.g. Big box)', name: 'Baptism gift box', desc: 'Details', descPh: 'What is inside, colours, names or message, made-to-order time…', hint: SIMPLE },
+    florist: { icon: '💐', en: 'Flowers & florist', ar: 'ورد وزهور', tpl: 'gifts', hide: ['barcode', 'sku', 'posid', 'pieces', 'wholesale', 'unit1'], unit: 'Bouquet', unit2: 'Optional size (e.g. Large)', name: 'Red roses bouquet', desc: 'Details', descPh: 'Flowers, colours, size, card message…', hint: SIMPLE },
+    perfume: { icon: '🌸', en: 'Perfume & oud', ar: 'عطور وبخور', tpl: 'luxury', hide: ['posid', 'pieces', 'wholesale', 'unit1'], unit: 'Bottle', unit2: 'Optional size (e.g. 100 ml)', name: 'Oud intense 50 ml', desc: 'Notes', descPh: 'Top, heart and base notes, size, for him / for her…', hint: SIMPLE },
     other: { icon: '✨', en: 'Other — show everything', ar: 'غير هيك — كل شي', tpl: 'classic', hide: [] }
   };
   /* admin menu pages each type does not need (a shop linked to its own POS keeps the POS pages) */
   const POSPAGES = ['connector', 'pos'];
   const NAV_HIDE = {
     restaurant: [...POSPAGES, 'stock'], catering: [...POSPAGES, 'stock'], bakery: [...POSPAGES, 'stock'], sweets: [...POSPAGES, 'stock'],
-    handmade: [...POSPAGES, 'stock'], fashion: POSPAGES, jewelry: POSPAGES, beauty: POSPAGES, electronics: []
+    handmade: [...POSPAGES, 'stock'], gifts: [...POSPAGES, 'stock'], florist: [...POSPAGES, 'stock'], perfume: POSPAGES, fashion: POSPAGES, jewelry: POSPAGES, beauty: POSPAGES, electronics: []
   };
   /* types that usually take orders for a date (pre-orders) */
-  const PREORDER_TYPES = ['catering', 'sweets', 'bakery', 'handmade'];
+  const PREORDER_TYPES = ['catering', 'sweets', 'bakery', 'handmade', 'gifts', 'florist'];
   window.MCBizNav = { NAV_HIDE, PREORDER_TYPES };
   const GROUPS = { barcode: ['pBarcode'], sku: ['pSku'], posid: ['pPosId'], unit1: ['pLabel1'], unit2: ['pLabel2', 'pPrice2', 'pSale2', 'pWs2'], wholesale: ['pWs1', 'pWs2'] };
   window.MCBizTypes = TYPES;

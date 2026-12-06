@@ -32,6 +32,13 @@
   function pic(ctx, o, cls) { const p = o.p; return p.image ? `<div class="L-pic ${cls || ''}"><img src="${ctx.esc(p.image)}" loading="lazy" decoding="async" width="600" height="600" alt="${ctx.esc(p.name)}" data-zoom="${o.ix}"></div>` : `<div class="L-pic ${cls || ''}"><div class="placeholder">${ctx.esc(p.name.slice(0, 1))}</div></div>`; }
   function selPrice(ctx, o) { const x = o.options.find(x => x[2] === o.sel) || o.options[0]; return x ? ctx.fmt(x[1]) : ''; }
   function code(ctx, p) { return p.sku ? `SKU ${ctx.esc(p.sku)}` : (p.barcode ? ctx.esc(p.barcode) : ''); }
+  /* pre-orders: "Order 2 days ahead" / "Made to order" on the card (only when the shop turned pre-orders on) */
+  function leadOf(ctx, p) { const s = ctx.biz && ctx.biz.preorder_settings; if (!s || !s.enabled) return -1; return Math.max(Number(s.lead_days) || 0, Number(p.lead_days) || 0); }
+  function lead(ctx, p) {
+    const n = leadOf(ctx, p); if (n < 0) return '';
+    return n ? `<span class="L-lead"><span aria-hidden="true">📅</span> <i>Order it</i> <b>${n}</b> <i>${n === 1 ? 'day ahead' : 'days ahead'}</i></span>` : `<span class="L-lead"><span aria-hidden="true">✨</span> <i>Made to order</i></span>`;
+  }
+  function waLink(ctx, text) { const d = String(ctx.biz.whatsapp || '').replace(/\D/g, '').replace(/^00/, ''); return d ? 'https://wa.me/' + d + '?text=' + encodeURIComponent(text) : ''; }
   const count = (ctx, c) => { const n = ctx.count(c); return n + ' product' + (n === 1 ? '' : 's'); };
 
   /* ---------- Chocolate & sweets: story hero, editorial collections, centred gift-style cards ---------- */
@@ -39,7 +46,7 @@
     hero: ctx => { const h = heroImage(ctx); return `<div class="L-choc-hero">${h ? `<img src="${ctx.esc(h)}" alt="" aria-hidden="true">` : ''}<div class="L-in"><span class="L-eyebrow">The collections</span><h2>${ctx.esc(ctx.biz.company_name)}</h2>${ctx.biz.description ? `<p>${ctx.esc(ctx.biz.description)}</p>` : ''}<a href="#categoryGrid" class="L-btn">Discover ${IC.arrow}</a></div></div>`; },
     title: 'Our collections',
     category: (ctx, c, i) => `<button class="category L-choc-col ${i % 2 ? 'alt' : ''}" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div><span class="L-eyebrow">${count(ctx, c)}</span><div class="name">${ctx.esc(c)}</div><span class="L-link">Discover ${IC.arrow}</span></div></div></button>`,
-    product: (ctx, o) => { const m = minPrice(o); return `<article class="product L-choc-card">${pic(ctx, o)}<div class="body"><div class="name">${ctx.esc(o.p.name)}</div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${Number.isFinite(m) ? `<div class="L-from">${o.options.length > 1 ? 'from ' : ''}${ctx.fmt(m)}</div>` : ''}${units(ctx, o, 'L-pills')}${qty(o, 'L-mini')}${add(o, 'Add to my box')}</div></article>`; }
+    product: (ctx, o) => { const m = minPrice(o); return `<article class="product L-choc-card">${pic(ctx, o)}<div class="body">${lead(ctx, o.p)}<div class="name">${ctx.esc(o.p.name)}</div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${Number.isFinite(m) ? `<div class="L-from">${o.options.length > 1 ? 'from ' : ''}${ctx.fmt(m)}</div>` : ''}${units(ctx, o, 'L-pills')}${qty(o, 'L-mini')}${add(o, 'Add to my box')}</div></article>`; }
   };
 
   /* ---------- Luxury: centred maison hero, overlay collection tiles, gallery cards ---------- */
@@ -47,7 +54,7 @@
     hero: ctx => `<div class="L-lux-hero">${ctx.biz.logo_url ? `<img src="${ctx.esc(ctx.biz.logo_url)}" alt="">` : ''}<h2>${ctx.esc(ctx.biz.company_name)}</h2><i></i>${ctx.biz.description ? `<p>${ctx.esc(ctx.biz.description)}</p>` : ''}</div>`,
     title: 'The collections',
     category: (ctx, c) => `<button class="category L-lux-col" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div><span class="L-link">Discover</span></div></button>`,
-    product: (ctx, o) => `<article class="product L-lux-card">${pic(ctx, o)}<div class="body"><div class="name">${ctx.esc(o.p.name)}</div><div class="L-price">${selPrice(ctx, o)}</div>${units(ctx, o, 'L-text')}${qty(o, 'L-mini')}${add(o, 'Add to bag')}</div></article>`
+    product: (ctx, o) => `<article class="product L-lux-card">${pic(ctx, o)}<div class="body">${lead(ctx, o.p)}<div class="name">${ctx.esc(o.p.name)}</div><div class="L-price">${selPrice(ctx, o)}</div>${units(ctx, o, 'L-text')}${qty(o, 'L-mini')}${add(o, 'Add to bag')}</div></article>`
   };
 
   /* ---------- Boutique: welcome card, round category highlights, cosy cards ---------- */
@@ -55,7 +62,7 @@
     hero: ctx => `<div class="L-bou-hero">${ctx.biz.logo_url ? `<img src="${ctx.esc(ctx.biz.logo_url)}" alt="">` : ''}<div><span class="L-eyebrow">Welcome to</span><h2>${ctx.esc(ctx.biz.company_name)}</h2>${ctx.biz.description ? `<p>${ctx.esc(ctx.biz.description)}</p>` : ''}</div></div>`,
     title: 'Shop by category',
     category: (ctx, c) => `<button class="category L-bou-cat" data-category="${ctx.esc(c)}"><span class="L-ring">${catImg(ctx, c)}</span><div class="info"><div class="name">${ctx.esc(c)}</div><div class="count">${count(ctx, c)}</div></div></button>`,
-    product: (ctx, o) => `<article class="product L-bou-card">${pic(ctx, o)}<span class="L-heart" aria-hidden="true">${IC.heart}</span><div class="body"><div class="L-row"><div class="name">${ctx.esc(o.p.name)}</div><b class="L-price">${selPrice(ctx, o)}</b></div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${add(o, 'Add to bag', 'L-grow')}</div></div></article>`
+    product: (ctx, o) => `<article class="product L-bou-card">${pic(ctx, o)}<span class="L-heart" aria-hidden="true">${IC.heart}</span><div class="body">${lead(ctx, o.p)}<div class="L-row"><div class="name">${ctx.esc(o.p.name)}</div><b class="L-price">${selPrice(ctx, o)}</b></div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${add(o, 'Add to bag', 'L-grow')}</div></div></article>`
   };
 
   /* ---------- Mini market: quick info strip, grocery icon tiles, price-first cards with + button ---------- */
@@ -90,7 +97,7 @@
     title: 'Menu',
     category: (ctx, c) => `<button class="category L-bak-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div><div class="count">${count(ctx, c)}</div></div></button>`,
     grid: 'L-bak-menu',
-    product: (ctx, o) => `<article class="product L-bak-row">${pic(ctx, o)}<div class="body"><div class="L-row"><div class="name">${ctx.esc(o.p.name)}</div><b class="L-price">${selPrice(ctx, o)}</b></div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${o.options.length ? `<button class="addbtn L-fab" data-add="${o.p.id}" aria-label="Add to order">${IC.plus}</button>` : ''}</div></div></article>`
+    product: (ctx, o) => `<article class="product L-bak-row">${pic(ctx, o)}<div class="body">${lead(ctx, o.p)}<div class="L-row"><div class="name">${ctx.esc(o.p.name)}</div><b class="L-price">${selPrice(ctx, o)}</b></div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${o.options.length ? `<button class="addbtn L-fab" data-add="${o.p.id}" aria-label="Add to order">${IC.plus}</button>` : ''}</div></div></article>`
   };
 
   /* ---------- Fashion: full-bleed campaign hero, lookbook tiles, tall product cards ---------- */
@@ -145,6 +152,43 @@
       return `<section class="L-rs-sec" id="${rsId(c)}"><h3>${ctx.esc(c)} <small>${items.length}</small></h3><div class="L-rs-list">${items.map(p => rsDish(ctx, p)).join('')}</div></section>`;
     },
     product: (ctx, o) => `<article class="product L-rs-one">${rsDish(ctx, o.p)}</article>`
+  };
+
+  /* ---------- Catering & events: event hero with "plan my event", how-it-works steps,
+     wide menu/package tiles, package cards priced per person with a quick +10 guests ---------- */
+  L.events = {
+    hero: ctx => {
+      const h = heroImage(ctx), b = ctx.biz, s = b.preorder_settings || {}, wa = waLink(ctx, 'Hello ' + (b.company_name || '') + ', I would like to plan an event.');
+      const steps = [['1', 'Choose a menu or package'], ['2', s.enabled ? 'Pick the date of your event' : 'Tell us your date and guests'], ['3', s.enabled && s.deposit_on ? 'Confirm with a deposit' : 'We confirm on WhatsApp']];
+      return `<div class="L-ev-hero">${h ? `<img src="${ctx.esc(h)}" alt="" aria-hidden="true">` : ''}<div class="L-in"><span class="L-eyebrow">Catering &amp; events</span><h2>${ctx.esc(b.company_name)}</h2>${b.description ? `<p>${ctx.esc(b.description)}</p>` : ''}
+        <div class="L-ev-cta"><a href="#categoryGrid" class="L-btn">See our menus ${IC.arrow}</a>${wa ? `<a class="L-btn L-ghost" href="${ctx.esc(wa)}" target="_blank" rel="noopener">${IC.chat} Plan my event</a>` : ''}</div></div></div>
+        <ol class="L-ev-steps">${steps.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>`;
+    },
+    title: 'Menus & packages',
+    category: (ctx, c) => `<button class="category L-ev-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div><div class="name">${ctx.esc(c)}</div><span class="count">${count(ctx, c)}</span></div><span class="L-link">See the menu ${IC.arrow}</span></div></button>`,
+    product: (ctx, o) => {
+      const m = minPrice(o), per = o.options.length ? (o.options.find(x => x[2] === o.sel) || o.options[0])[0] : '';
+      return `<article class="product L-ev-card">${pic(ctx, o)}<div class="body">${lead(ctx, o.p)}<div class="name">${ctx.esc(o.p.name)}</div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}
+        ${Number.isFinite(m) ? `<div class="L-ev-price"><b>${selPrice(ctx, o)}</b>${per ? ` <small>/ </small><small>${ctx.esc(per)}</small>` : ''}</div>` : '<div class="desc">Price on request — contact us.</div>'}
+        ${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}
+        ${o.options.length ? `<div class="L-ev-qty"><span>Quantity</span>${qty(o, 'L-mini')}<button class="L-ev-10" data-qty="10" data-id="${o.p.id}">+10</button></div>` : ''}${add(o, 'Add to my event')}</div></article>`;
+    }
+  };
+
+  /* ---------- Gifts, handmade & occasions: photo collage hero with promises, arched occasion tiles,
+     tall gift cards with "made to order" and personalisation note ---------- */
+  L.gifts = {
+    hero: ctx => {
+      const b = ctx.biz, pics = ctx.products.filter(p => p.image).slice(0, 3).map(p => p.image);
+      const made = b.preorder_settings && b.preorder_settings.enabled;
+      return `<div class="L-gf-hero"><div class="L-gf-txt"><span class="L-eyebrow">Made with love</span><h2>${ctx.esc(b.company_name)}</h2>${b.description ? `<p>${ctx.esc(b.description)}</p>` : ''}<a href="#categoryGrid" class="L-btn">Shop by occasion ${IC.arrow}</a></div>
+        ${pics.length ? `<div class="L-gf-pics n${pics.length}">${pics.map(u => `<img src="${ctx.esc(u)}" alt="" aria-hidden="true" loading="lazy">`).join('')}</div>` : ''}</div>
+        <ul class="L-gf-promise"><li><span aria-hidden="true">🎁</span> <span>Gift ready</span></li><li><span aria-hidden="true">✍️</span> <span>Personalised</span></li><li><span aria-hidden="true">${made ? '📅' : '💬'}</span> <span>${made ? 'Made to order' : 'Order on WhatsApp'}</span></li></ul>`;
+    },
+    title: 'Shop by occasion',
+    category: (ctx, c) => `<button class="category L-gf-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div><div class="count">${count(ctx, c)}</div></div></button>`,
+    product: (ctx, o) => `<article class="product L-gf-card">${pic(ctx, o)}<div class="body">${lead(ctx, o.p)}<div class="name">${ctx.esc(o.p.name)}</div>${o.options.length ? `<b class="L-price">${selPrice(ctx, o)}</b>` : ''}${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}
+      <div class="L-gf-note"><span aria-hidden="true">✍️</span> <span>Names, colours or a message? Write them at checkout.</span></div><div class="L-row">${qty(o, 'L-mini')}${add(o, 'Add to gift box', 'L-grow')}</div></div></article>`
   };
 
   window.MCLayouts = {
