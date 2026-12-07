@@ -683,3 +683,6 @@ body.tpl-pack .L-gf-card .L-pic img{aspect-ratio:4/5}
 body.tpl-pack .L-lead{align-self:flex-start}
 /* product counts are hidden from customers */
 .count:empty,.L-eyebrow:empty{display:none!important}
+/* "Price on request" stays readable when the brand colour is close to the background (e.g. dark brand on dark page) */
+.mc-quote-note{color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))}
+.addbtn.mc-quote-btn{color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))!important;border-color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))!important}
