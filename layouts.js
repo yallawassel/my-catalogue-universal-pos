@@ -39,7 +39,7 @@
     return n ? `<span class="L-lead"><span aria-hidden="true">📅</span> <i>Order it</i> <b>${n}</b> <i>${n === 1 ? 'day ahead' : 'days ahead'}</i></span>` : `<span class="L-lead"><span aria-hidden="true">✨</span> <i>Made to order</i></span>`;
   }
   function waLink(ctx, text) { const d = String(ctx.biz.whatsapp || '').replace(/\D/g, '').replace(/^00/, ''); return d ? 'https://wa.me/' + d + '?text=' + encodeURIComponent(text) : ''; }
-  const count = (ctx, c) => { const n = ctx.count(c); return n + ' product' + (n === 1 ? '' : 's'); };
+  const count = () => ''; /* product counts are not shown to customers */
 
   /* ---------- Chocolate & sweets: story hero, editorial collections, centred gift-style cards ---------- */
   L.chocolate = {
@@ -67,7 +67,7 @@
 
   /* ---------- Mini market: quick info strip, grocery icon tiles, price-first cards with + button ---------- */
   L.minimarket = {
-    hero: ctx => `<div class="L-mm-hero"><div><b>${ctx.esc(ctx.biz.company_name)}</b><span>${ctx.products.length} products · order on WhatsApp</span></div><span class="L-mm-ic" aria-hidden="true">${IC.cart}</span></div>`,
+    hero: ctx => `<div class="L-mm-hero"><div><b>${ctx.esc(ctx.biz.company_name)}</b><span>Order on WhatsApp</span></div><span class="L-mm-ic" aria-hidden="true">${IC.cart}</span></div>`,
     title: 'Aisles',
     category: (ctx, c) => `<button class="category L-mm-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div></div></button>`,
     product: (ctx, o) => `<article class="product L-mm-card">${pic(ctx, o)}<div class="body"><div class="L-price">${selPrice(ctx, o)}</div><div class="name">${ctx.esc(o.p.name)}</div>${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${o.options.length ? `<button class="addbtn L-fab" data-add="${o.p.id}" aria-label="Add to cart">${IC.plus}</button>` : ''}</div></div></article>`
@@ -75,15 +75,15 @@
 
   /* ---------- Supermarket: offers banner, aisle strip, product rows per aisle, price-tag cards ---------- */
   L.supermarket = {
-    hero: (ctx, cats) => `<div class="L-sm-hero"><div><span class="L-eyebrow">Shop all aisles</span><h2>${ctx.esc(ctx.biz.company_name)}</h2><p>${ctx.products.length} products in ${cats.length} aisles</p></div></div><nav class="L-sm-strip" aria-label="Aisles">${cats.map(c => `<button class="L-sm-aisle" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<span>${ctx.esc(c)}</span></button>`).join('')}</nav>`,
+    hero: (ctx, cats) => `<div class="L-sm-hero"><div><span class="L-eyebrow">Shop all aisles</span><h2>${ctx.esc(ctx.biz.company_name)}</h2></div></div><nav class="L-sm-strip" aria-label="Aisles">${cats.map(c => `<button class="L-sm-aisle" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<span>${ctx.esc(c)}</span></button>`).join('')}</nav>`,
     grid: 'L-sm-rows',
-    category: (ctx, c) => { const items = ctx.products.filter(p => (p.category || 'Products') === c).slice(0, 10); return `<section class="L-sm-row"><div class="L-sm-head"><h3>${ctx.esc(c)}</h3><button class="L-link" data-category="${ctx.esc(c)}">See all ${ctx.count(c)} ${IC.arrow}</button></div><div class="L-sm-scroll">${items.map(p => { const v = [p.price1, p.price2].filter(x => x !== null && x !== undefined && String(x).trim() !== '').map(Number).filter(Number.isFinite); return `<button class="L-sm-mini" data-category="${ctx.esc(c)}" data-sale-id="${ctx.esc(p.id)}">${p.image ? img(ctx, p.image, p.name) : `<div class="placeholder">${ctx.esc(p.name.slice(0, 1))}</div>`}${v.length ? `<b class="L-tag">${ctx.fmt(Math.min(...v))}</b>` : ''}<span>${ctx.esc(p.name)}</span></button>`; }).join('')}</div></section>`; },
+    category: (ctx, c) => { const items = ctx.products.filter(p => (p.category || 'Products') === c).slice(0, 10); return `<section class="L-sm-row"><div class="L-sm-head"><h3>${ctx.esc(c)}</h3><button class="L-link" data-category="${ctx.esc(c)}">See all ${IC.arrow}</button></div><div class="L-sm-scroll">${items.map(p => { const v = [p.price1, p.price2].filter(x => x !== null && x !== undefined && String(x).trim() !== '').map(Number).filter(Number.isFinite); return `<button class="L-sm-mini" data-category="${ctx.esc(c)}" data-sale-id="${ctx.esc(p.id)}">${p.image ? img(ctx, p.image, p.name) : `<div class="placeholder">${ctx.esc(p.name.slice(0, 1))}</div>`}${v.length ? `<b class="L-tag">${ctx.fmt(Math.min(...v))}</b>` : ''}<span>${ctx.esc(p.name)}</span></button>`; }).join('')}</div></section>`; },
     product: (ctx, o) => `<article class="product L-sm-card">${pic(ctx, o)}${o.options.length ? `<b class="L-tag">${selPrice(ctx, o)}</b>` : ''}<div class="body"><div class="name">${ctx.esc(o.p.name)}</div>${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${add(o, IC.plus + '<span>Add</span>', 'L-grow')}</div></div></article>`
   };
 
   /* ---------- Wholesale: price-list header, category rows, product table ---------- */
   L.wholesale = {
-    hero: (ctx, cats) => `<div class="L-ws-hero"><div><span class="L-eyebrow">Wholesale price list</span><h2>${ctx.esc(ctx.biz.company_name)}</h2></div><div class="L-ws-stats"><span><b>${ctx.products.length}</b> products</span><span><b>${cats.length}</b> categories</span><span>Prices in <b>${ctx.esc(ctx.biz.currency || 'USD')}</b></span></div></div>`,
+    hero: (ctx, cats) => `<div class="L-ws-hero"><div><span class="L-eyebrow">Wholesale price list</span><h2>${ctx.esc(ctx.biz.company_name)}</h2></div><div class="L-ws-stats"><span>Prices in <b>${ctx.esc(ctx.biz.currency || 'USD')}</b></span></div></div>`,
     title: 'Categories',
     grid: 'L-ws-list',
     category: (ctx, c) => `<button class="category L-ws-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div><div class="count">${count(ctx, c)}</div></div><span class="L-go">${IC.arrow}</span></button>`,
@@ -110,7 +110,7 @@
 
   /* ---------- Electronics: tech hero with badges, neon category tiles, spec cards ---------- */
   L.electronics = {
-    hero: (ctx, cats) => `<div class="L-el-hero"><span class="L-eyebrow">${ctx.esc(ctx.biz.company_name)}</span><h2>${ctx.biz.description ? ctx.esc(ctx.biz.description) : 'Browse the latest products'}</h2><div class="L-badges"><span>${ctx.products.length} products</span><span>${cats.length} categories</span><span>${IC.chat} Order on WhatsApp</span></div></div>`,
+    hero: (ctx, cats) => `<div class="L-el-hero"><span class="L-eyebrow">${ctx.esc(ctx.biz.company_name)}</span><h2>${ctx.biz.description ? ctx.esc(ctx.biz.description) : 'Browse the latest products'}</h2><div class="L-badges"><span>${IC.chat} Order on WhatsApp</span></div></div>`,
     title: 'Categories',
     category: (ctx, c) => `<button class="category L-el-cat" data-category="${ctx.esc(c)}">${catImg(ctx, c)}<div class="info"><div class="name">${ctx.esc(c)}</div><div class="count">${count(ctx, c)}</div></div></button>`,
     product: (ctx, o) => `<article class="product L-el-card">${pic(ctx, o)}<div class="body">${code(ctx, o.p) ? `<span class="L-chip">${code(ctx, o.p)}</span>` : ''}<div class="name">${ctx.esc(o.p.name)}</div>${o.p.description ? `<div class="desc">${ctx.esc(o.p.description)}</div>` : ''}<div class="L-price">${selPrice(ctx, o)}</div>${o.options.length > 1 ? units(ctx, o, 'L-pills') : ''}<div class="L-row">${qty(o, 'L-mini')}${add(o, IC.cart + '<span>Add</span>', 'L-grow')}</div></div></article>`

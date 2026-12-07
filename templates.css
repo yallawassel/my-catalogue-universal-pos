@@ -681,3 +681,5 @@ body.tpl-pack .L-ev-card .L-pic img,body.tpl-pack .L-gf-card .L-pic img,body.tpl
 body.tpl-pack .L-ev-card .L-pic img{aspect-ratio:4/3}
 body.tpl-pack .L-gf-card .L-pic img{aspect-ratio:4/5}
 body.tpl-pack .L-lead{align-self:flex-start}
+/* product counts are hidden from customers */
+.count:empty,.L-eyebrow:empty{display:none!important}
