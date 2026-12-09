@@ -686,3 +686,6 @@ body.tpl-pack .L-lead{align-self:flex-start}
 /* "Price on request" stays readable when the brand colour is close to the background (e.g. dark brand on dark page) */
 .mc-quote-note{color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))}
 .addbtn.mc-quote-btn{color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))!important;border-color:color-mix(in srgb,var(--brand,#7c3aed) 45%,var(--t-ink,#1c1917))!important}
+/* Product photos are always shown whole in every design: scaled down to fit the frame, nothing cut off (Dec 2026) */
+body .product img:not(.mc-badge-img),body .product .L-pic img,body .L-rs-ph img,body .mc-pdp-thumbs img,body .mc-pdp-rel img,body .mc-pdp img,body .L-gf-pics img{object-fit:contain!important;background:var(--t-img-bg,#fff)}
+body.tpl-pack .L-ev-card .L-pic img,body.tpl-pack .L-gf-card .L-pic img{padding:6px!important;box-sizing:border-box}
