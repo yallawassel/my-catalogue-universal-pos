@@ -1,0 +1,43 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f2f27"><meta name="robots" content="noindex">
+<title>Track your order</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="saas.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f3;color:#14211c;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+.wrap{max-width:560px;margin:auto;padding:16px}.card{background:#fff;border:1px solid #dfe7e1;border-radius:18px;padding:18px;margin-bottom:12px}
+h1{font-size:20px;margin:0 0 2px}.sub{color:#64726b;font-size:14px}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lang{border:1px solid #cfdcd3;background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
+ol{list-style:none;padding:0;margin:14px 0 0}li{position:relative;padding:0 30px 16px 0;color:#94a3b8}[dir=ltr] li{padding:0 0 16px 30px}
+li::before{content:'';position:absolute;right:6px;top:6px;width:12px;height:12px;border-radius:99px;background:#cbd5e1}[dir=ltr] li::before{right:auto;left:6px}
+li::after{content:'';position:absolute;right:11px;top:20px;bottom:0;width:2px;background:#e2e8f0}[dir=ltr] li::after{right:auto;left:11px}li:last-child::after{display:none}
+li.done{color:#14211c}li.done::before{background:#16a34a}li.now{color:#14211c;font-weight:800}li.now::before{background:#f59e0b;box-shadow:0 0 0 5px #fde68a}
+li small{display:block;font-weight:400;color:#64726b}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #eef2ef}.kv:last-child{border:0}
+iframe{width:100%;height:260px;border:0;border-radius:14px;margin-top:10px}.btn{display:block;text-align:center;border-radius:12px;padding:12px;font-weight:800;text-decoration:none;margin-top:10px;background:#0f2f27;color:#fff}.wa{background:#25d366}
+.big{font-size:22px;font-weight:800}.bad{background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;font-weight:700}
+.foot{text-align:center;color:#94a3b8;font-size:12px;margin:20px 0}
+</style></head><body><main class="wrap" id="app"><div class="card">…</div></main>
+<script>
+(()=>{const {sb,esc,money}=MC;const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search),id=q.get('order'),tok=q.get('t');
+let lang=(q.get('lang')||((navigator.language||'').startsWith('ar')?'ar':'ar'));try{lang=localStorage.getItem('raffi-track-lang')||lang}catch(_){}
+const AR={'Track your order':'تتبّع طلبيتك','Order':'طلبية','from':'من','Order received':'وصلت الطلبية','Driver assigned':'تعيّن السائق','Picked up — on the way':'استلمها السائق — عالطريق','Delivered':'تسلّمت','Cancelled':'انلغت','Delivery failed':'ما تسلّمت','Your driver':'السائق','Delivery by':'التوصيل مع','Driver location':'موقع السائق','updated':'آخر تحديث','Open the map':'افتح الخريطة','To pay on delivery':'المبلغ عند الاستلام','Paid':'مدفوع','Contact the delivery company':'احكي شركة التوصيل','Order not found. Check the link you received.':'ما لقينا الطلبية. تأكّد من اللينك.','This page updates by itself.':'هالصفحة بتتحدّث لحالها.','Total':'المجموع','Delivery fee':'التوصيل'};
+const T=s=>lang==='ar'?(AR[s]||s):s;
+const tm=s=>s?new Date(s).toLocaleTimeString(lang==='ar'?'ar-LB':undefined,{hour:'2-digit',minute:'2-digit'}):'';
+async function draw(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=T('Track your order');
+ if(!id||!tok){$('app').innerHTML=`<div class="card bad">${T('Order not found. Check the link you received.')}</div>`;return}
+ const r=await sb.rpc('mc_saas_track_order',{p_order_id:id,p_token:tok});const o=r.data;
+ if(!o){$('app').innerHTML=`<div class="card bad">${T('Order not found. Check the link you received.')}</div>`;return}
+ const d=o.delivery||{},b=o.business||{},cur=o.currency||'USD',ds=d.status||'';
+ const cancelled=o.status==='cancelled'||ds==='cancelled',failed=ds==='failed';
+ const steps=[['Order received',o.created_at],['Driver assigned',null],['Picked up — on the way',d.picked_up_at],['Delivered',d.delivered_at]];
+ const at=o.status==='delivered'||ds==='delivered'?3:ds==='picked_up'||o.status==='out_for_delivery'?2:(d.driver?1:0);
+ const map=d.lat!=null?`https://www.google.com/maps?q=${d.lat},${d.lng}`:'';const wa=String(d.company_whatsapp||b.whatsapp||'').replace(/\D/g,'');
+ const pay=o.payment_status==='paid'?0:Number(o.total)-(o.deposit_status==='paid'?Number(o.deposit_amount)||0:0);
+ $('app').innerHTML=`<div class="card"><div class="top"><div><h1>${esc(T('Order'))} #${esc(o.order_number)}</h1><div class="sub">${esc(T('from'))} <b>${esc(b.company_name||'')}</b>${d.company?` · ${esc(T('Delivery by'))} ${esc(d.company)}`:''}</div></div><button class="lang" id="lg">${lang==='ar'?'EN':'عربي'}</button></div>
+ ${cancelled?`<div class="bad" style="margin-top:12px">✖ ${T('Cancelled')}</div>`:failed?`<div class="bad" style="margin-top:12px">⚠️ ${T('Delivery failed')}</div>`:`<ol>${steps.map((s,k)=>`<li class="${k<at?'done':k===at?'now':''}">${T(s[0])}${k===1&&d.driver?`<small>🧑‍✈️ ${esc(d.driver)}</small>`:''}${s[1]&&k<=at?`<small>${tm(s[1])}</small>`:''}</li>`).join('')}</ol>`}</div>
+ ${map?`<div class="card"><b>📍 ${T('Driver location')}</b> <span class="sub">· ${T('updated')} ${tm(d.loc_at)}</span><iframe title="map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${d.lng-0.012},${d.lat-0.008},${d.lng+0.012},${d.lat+0.008}&marker=${d.lat},${d.lng}"></iframe><a class="btn" target="_blank" rel="noopener" href="${map}">${T('Open the map')}</a></div>`:''}
+ <div class="card">${Number(o.delivery_fee)?`<div class="kv"><span>${T('Delivery fee')}</span><b>${money(o.delivery_fee,cur)}</b></div>`:''}<div class="kv"><span>${T('To pay on delivery')}</span><span class="big">${pay>0?money(pay,cur):'✅ '+T('Paid')}</span></div>
+ ${wa?`<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent((lang==='ar'?'مرحبا، بخصوص الطلبية #':'Hello, about order #')+o.order_number)}">💬 ${T('Contact the delivery company')}</a>`:''}</div>
+ <div class="foot">${T('This page updates by itself.')} · Raffi</div>`;
+ $('lg').onclick=()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('raffi-track-lang',lang)}catch(_){}draw()}}
+draw();setInterval(()=>{if(!document.hidden)draw()},30000);})();
+</script></body></html>

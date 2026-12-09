@@ -158,3 +158,14 @@ create or replace function public.mc_saas_track_order(p_order_id uuid, p_token u
   left join public.mc_saas_delivery_locations l on l.partner_id = o.delivery_partner_id and l.user_id = o.driver_id
   where o.id = p_order_id and o.public_token = p_token
 $function$;
+
+-- platform admin: hide internal delivery desks from the shops list
+create or replace function public.mc_saas_platform_list_businesses()
+ returns setof public.mc_saas_businesses language plpgsql stable security definer set search_path to 'public', 'auth' as $function$
+begin
+  if auth.uid() is null or not public.mc_saas_is_platform_admin() then
+    raise exception 'Platform administrator access required.';
+  end if;
+  return query select b.* from public.mc_saas_businesses b where not b.is_delivery_desk order by b.created_at desc;
+end;
+$function$;
