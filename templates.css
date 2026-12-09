@@ -689,3 +689,10 @@ body.tpl-pack .L-lead{align-self:flex-start}
 /* Product photos are always shown whole in every design: scaled down to fit the frame, nothing cut off (Dec 2026) */
 body .product img:not(.mc-badge-img),body .product .L-pic img,body .L-rs-ph img,body .mc-pdp-thumbs img,body .mc-pdp-rel img,body .mc-pdp img,body .L-gf-pics img{object-fit:contain!important;background:var(--t-img-bg,#fff)}
 body.tpl-pack .L-ev-card .L-pic img,body.tpl-pack .L-gf-card .L-pic img{padding:6px!important;box-sizing:border-box}
+/* Product photo fills the whole card width at its own shape: no empty space and nothing cut off (Dec 2026).
+   Small row thumbnails (wholesale, bakery rows, list, restaurant) keep their fixed squares. */
+body:not(.template-list):not(.template-wholesale) .product>img,
+body:not(.template-wholesale):not(.template-bakery) .product .L-pic img{height:auto!important;aspect-ratio:auto!important;max-height:520px;width:100%!important;padding:0!important;object-fit:contain!important}
+body.tpl-pack .L-ev-card .L-pic img,body.tpl-pack .L-gf-card .L-pic img{padding:0!important}
+.L-gf-pics{align-items:center}
+.L-gf-pics img{aspect-ratio:auto!important;height:auto;max-height:260px;object-fit:contain!important;border-radius:18px!important;background:transparent!important}
