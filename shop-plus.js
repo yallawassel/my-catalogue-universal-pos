@@ -34,7 +34,7 @@
     'Your order is copied. Paste it in the Telegram chat with': 'تم نسخ طلبك. الصقه في محادثة تيليغرام مع', 'and press Send.': 'واضغط إرسال.',
     'Open Telegram': 'افتح تيليغرام', 'Copy my order again': 'انسخ طلبي مرة ثانية', 'Saving your order…': 'جارٍ حفظ طلبك…', 'Please choose your delivery area.': 'يرجى اختيار منطقة التوصيل.', 'Order status': 'حالة الطلب',
     'New': 'جديد', 'Confirmed': 'مؤكد', 'Preparing': 'قيد التحضير', 'Ready': 'جاهز', 'On the way': 'في الطريق', 'Delivered': 'تم التسليم', 'Cancelled': 'ملغى',
-    'Order not found. Check the link you received.': 'الطلب غير موجود. تحقّق من الرابط.', 'Back to the catalogue': 'العودة إلى الكتالوج',
+    'Order not found. Check the link you received.': 'الطلب غير موجود. تحقّق من الرابط.', 'Your driver': 'السائق', 'Delivery by': 'التوصيل مع', 'Driver location': 'موقع السائق', 'updated': 'آخر تحديث', 'Open the map': 'افتح الخريطة', 'Received by': 'استلمها', 'Back to the catalogue': 'العودة إلى الكتالوج',
     'Sold out': 'نفد', 'from': 'ابتداءً من', 'Menu': 'القائمة', 'Delivery': 'التوصيل', 'Pickup available': 'استلام من المحل', 'Free delivery': 'توصيل مجاني', 'Order on WhatsApp': 'اطلب على واتساب',
     'Bank transfer': 'تحويل مصرفي', 'Card / online payment': 'بطاقة / دفع أونلاين', 'Whish Money': 'Whish Money', 'OMT': 'OMT', 'Quantity': 'الكمية'
   };
@@ -437,14 +437,22 @@
   }
 
   /* ---------- order tracking ---------- */
+  let trackTimer = null;
+  function dlTrack(o) {
+    const d = o && o.delivery; if (!d || !d.status || ['none', 'cancelled'].includes(d.status)) return '';
+    const map = d.lat != null ? `https://www.google.com/maps?q=${d.lat},${d.lng}` : '';
+    return `<div class="po-track mc-dl">🚚 <b>${t('Delivery by')}:</b> ${esc(d.company || '')}${d.driver ? `<br>🧑‍✈️ <b>${t('Your driver')}:</b> ${esc(d.driver)}` : ''}${map ? `<br>📍 <b>${t('Driver location')}</b> · ${t('updated')} ${new Date(d.loc_at).toLocaleTimeString(lang === 'ar' ? 'ar-LB' : undefined, { hour: '2-digit', minute: '2-digit' })}<iframe title="map" loading="lazy" style="width:100%;height:230px;border:0;border-radius:12px;margin-top:8px" src="https://www.openstreetmap.org/export/embed.html?bbox=${d.lng - 0.012},${d.lat - 0.008},${d.lng + 0.012},${d.lat + 0.008}&marker=${d.lat},${d.lng}"></iframe><a class="mc-tracklink" target="_blank" rel="noopener" href="${map}">${t('Open the map')}</a>` : ''}${d.received_by ? `<br>✅ ${t('Received by')}: ${esc(d.received_by)}` : ''}</div>`;
+  }
   async function showTrack(id, token) {
-    const el = ensurePdp(); el.hidden = false; document.body.classList.add('mc-noscroll'); el.innerHTML = '<p class="empty">…</p>';
+    clearTimeout(trackTimer);
+    trackTimer = setTimeout(() => { const el = $('mcPdp'); if (el && !el.hidden && new URLSearchParams(location.search).get('order') === id && !document.hidden) showTrack(id, token); }, 30000);
+    const el = ensurePdp(); el.hidden = false; document.body.classList.add('mc-noscroll'); if (!el.querySelector('.mc-track')) el.innerHTML = '<p class="empty">…</p>';
     const r = await MC.sb.rpc('mc_saas_track_order', { p_order_id: id, p_token: token });
     const o = r.data, f = S().fmt, home = (() => { const u = new URL(location.href); u.search = ''; u.searchParams.set('shop', S().biz.slug); return u.href; })();
     if (!o) { el.innerHTML = `<div class="mc-track"><p>${t('Order not found. Check the link you received.')}</p><a class="mc-tracklink" href="${esc(home)}">${t('Back to the catalogue')}</a></div>`; return; }
     const i = STATUS.indexOf(o.status), cancelled = o.status === 'cancelled';
     el.innerHTML = `<div class="mc-track"><div class="mc-track-biz">${S().biz.logo_url ? `<img src="${esc(S().biz.logo_url)}" alt="">` : ''}<b>${esc(S().biz.company_name)}</b></div><h2>${t('Order status')} · #${esc(o.order_number || '')}</h2>
-      ${cancelled ? `<div class="mc-pdp-out">${t('Cancelled')}</div>` : `<ol class="mc-steps">${STATUS.map((s, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${t(STATUS_LABEL[s])}</li>`).join('')}</ol>`}${window.MCPreorder ? MCPreorder.trackHtml(o) : ''}
+      ${cancelled ? `<div class="mc-pdp-out">${t('Cancelled')}</div>` : `<ol class="mc-steps">${STATUS.map((s, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${t(STATUS_LABEL[s])}</li>`).join('')}</ol>`}${window.MCPreorder ? MCPreorder.trackHtml(o) : ''}${dlTrack(o)}
       <div class="mc-track-items">${(o.items || []).map(x => `<div><span>${esc(x.quantity)} × ${esc(x.name)} <small>${esc(x.unit || '')}${x.options ? ' · ' + esc(x.options) : ''}</small></span><b>${x.line_total != null ? f(x.line_total) : t('Price on request')}</b></div>`).join('')}</div>
       <div class="mc-sum"><div><span>${t('Subtotal')}</span><b>${f(o.subtotal)}</b></div>${Number(o.delivery_fee) ? `<div><span>${t('Delivery fee')}${o.delivery_zone ? ' · ' + esc(o.delivery_zone) : ''}</span><b>${f(o.delivery_fee)}</b></div>` : ''}${Number(o.discount_amount) ? `<div class="mc-sum-d"><span>${t('Discount')}</span><b>−${f(o.discount_amount)}</b></div>` : ''}<div class="mc-sum-t"><span>${t('Total:')}</span><b>${f(o.total)}</b></div></div>
       <small class="desc">${new Date(o.created_at).toLocaleString(lang === 'ar' ? 'ar-LB' : undefined)}</small>

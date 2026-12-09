@@ -1,0 +1,194 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0f2f27">
+<title>Raffi — Delivery</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="saas.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f3;color:#14211c;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+header{background:#0f2f27;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:500}header .in{max-width:1000px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:19px}header small{opacity:.75;display:block;font-size:12px}
+.wrap{max-width:1000px;margin:auto;padding:12px}.panel{background:#fff;border:1px solid #dfe7e1;border-radius:14px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:18px}label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cdd8d0;border-radius:10px;font:inherit;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:700;background:#e7eee9;color:#0f2f27;cursor:pointer;font:inherit;font-weight:700;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.btn:disabled{opacity:.5}.pri{background:#1f6b54;color:#fff}.go{background:#16a34a;color:#fff}.warn{background:#fee2e2;color:#991b1b}.cash{background:#facc15;color:#422006}.wa{background:#25d366;color:#fff}.ghost{background:transparent;color:#fff;border:1px solid #ffffff55}
+.hint{font-size:13px;color:#64726b}.msg{padding:10px;border-radius:10px;background:#eaf4ec;margin:8px 0;white-space:pre-wrap}.msg.err{background:#fff0ed;color:#a32d20}.msg:empty{display:none}
+.tabs{display:flex;gap:6px;overflow:auto;padding-bottom:4px;margin-bottom:10px}.tab{flex:none;border:1.5px solid #cfdcd3;background:#fff;border-radius:999px;padding:8px 13px;font-weight:700;cursor:pointer;color:#0f2f27}.tab.on{background:#0f2f27;color:#fff;border-color:#0f2f27}.tab b{background:#facc15;color:#422006;border-radius:99px;padding:0 7px;margin-inline-start:5px;font-size:12px}
+.o{background:#fff;border:1px solid #dfe7e1;border-inline-start:6px solid var(--c,#94a3b8);border-radius:14px;padding:12px;margin-bottom:10px}
+.oh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.st{padding:4px 10px;border-radius:99px;font-weight:700;font-size:12px;background:var(--b,#eef2f7);color:var(--c,#334155);white-space:nowrap}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.kv>div{background:#f6f8f7;border-radius:10px;padding:9px;overflow-wrap:anywhere}
+.money{font-size:20px;font-weight:800}.items{font-size:13px;color:#334155;margin:6px 0}.times{font-size:12px;color:#64726b;margin-top:6px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.hist{margin-top:8px;border-top:1px dashed #cfdcd3;padding-top:8px;font-size:13px}.hist li{margin:3px 0}
+#map{height:62vh;border-radius:14px}.gps{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#0f2f27;color:#fff;border-radius:14px;padding:12px;margin-bottom:10px}.gps.on{background:#15803d}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.stat{background:#fff;border:1px solid #dfe7e1;border-radius:12px;padding:10px}.stat b{display:block;font-size:22px}
+.team{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #eef2ef;padding:10px 0}.code{font-size:22px;font-weight:800;letter-spacing:1px;background:#fef9c3;padding:6px 12px;border-radius:10px;display:inline-block;direction:ltr}
+.hidden{display:none!important}
+@media(max-width:640px){.kv{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><div class="in"><div><h1 id="brand">🚚 Raffi Delivery</h1><small id="who"></small></div><div class="row"><button class="btn ghost" id="lang">EN</button><button class="btn ghost hidden" id="out">⎋</button></div></div></header>
+<main class="wrap">
+<div id="msg" class="msg"></div>
+
+<section id="auth" class="panel hidden"><h2 data-t>Sign in to the delivery panel</h2>
+<label data-t>Email</label><input id="email" type="email" autocomplete="email" dir="ltr">
+<label data-t>Password</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
+<div class="row" style="margin-top:12px"><button class="btn pri" id="signin" data-t>Sign in</button><button class="btn" id="signup" data-t>Create account</button><button class="btn" id="forgot" data-t>Forgot password?</button></div>
+<p class="hint" data-t>Drivers: create an account with your email, then ask your manager to add that email to the team.</p></section>
+
+<section id="setup" class="panel hidden"><h2 data-t>Welcome</h2>
+<div id="setupShop" class="hidden"><p data-t>This account belongs to a shop. To deliver with your own drivers, open Admin → Delivery and choose “My own drivers”.</p><a class="btn pri" href="admin.html" data-t>Open admin</a></div>
+<div id="setupNew"><p class="hint"><span data-t>If you are a driver, send this email to your manager so they add you:</span> <b id="myEmail" dir="ltr"></b></p>
+<h2 style="margin-top:16px" data-t>Open a delivery company account</h2>
+<label data-t>Company name</label><input id="cName" placeholder="Yalla Wassel">
+<label data-t>Company code (shops use it to link with you)</label><input id="cCode" dir="ltr" placeholder="yallawassel">
+<label data-t>Company WhatsApp</label><input id="cWa" dir="ltr" placeholder="96170123456">
+<label data-t>Your name</label><input id="cMe">
+<button class="btn pri" id="cCreate" style="margin-top:12px" data-t>Create company</button>
+<p class="hint" data-t>A delivery account only opens this panel. It cannot create catalogues.</p></div></section>
+
+<div id="app" class="hidden">
+ <div id="gps" class="gps"><div><b id="gpsT" data-t>Location sharing is off</b><div class="hint" style="color:#d1fae5" id="gpsS" data-t>Turn it on while you are delivering so the shop and the customer can follow you.</div></div><button class="btn" id="gpsB" data-t>▶ Start</button></div>
+ <div class="tabs" id="tabs"></div>
+ <section id="vOrders"><div class="stats" id="stats"></div><div id="list"></div></section>
+ <section id="vMap" class="hidden"><div id="map"></div><p class="hint" data-t>Drivers seen in the last 2 hours. Refreshes every 15 seconds.</p></section>
+ <section id="vCash" class="hidden"><div id="cashBox"></div></section>
+ <section id="vTeam" class="hidden"><div class="panel"><h2 data-t>Your company code</h2><span class="code" id="myCode"></span><p class="hint" data-t>Give this code to shops. They enter it in Admin → Delivery, then you accept them in the Shops tab.</p></div>
+  <div class="panel"><h2 data-t>Team</h2><div id="teamList"></div>
+  <h2 style="margin-top:16px" data-t>Add a driver or manager</h2><p class="hint" data-t>The person must first create an account on this page with their email.</p>
+  <label data-t>Email</label><input id="mEmail" type="email" dir="ltr"><div class="row"><div style="flex:1"><label data-t>Name</label><input id="mName"></div><div style="flex:1"><label data-t>Phone</label><input id="mPhone" dir="ltr"></div></div>
+  <label data-t>Role</label><select id="mRole"><option value="driver" data-t>Driver</option><option value="manager" data-t>Manager</option></select>
+  <button class="btn pri" id="mAdd" style="margin-top:12px" data-t>Add to team</button></div></section>
+ <section id="vShops" class="hidden"><div class="panel"><h2 data-t>Shops</h2><div id="shopList"></div></div></section>
+</div>
+</main>
+<script>
+(()=>{const {sb,esc,money}=MC;const $=id=>document.getElementById(id);
+const AR={'Sign in to the delivery panel':'دخول على لوحة التوصيل','Email':'الإيميل','Password':'كلمة السر','Sign in':'دخول','Create account':'إنشاء حساب','Forgot password?':'نسيت كلمة السر؟',
+'Drivers: create an account with your email, then ask your manager to add that email to the team.':'الدرايفرز: اعملو حساب بإيميلكن، وبعدين خلّو المدير يزيد هالإيميل عالفريق.',
+'Welcome':'أهلا وسهلا','This account belongs to a shop. To deliver with your own drivers, open Admin → Delivery and choose “My own drivers”.':'هيدا الحساب تبع محل. إذا بدك توصّل بدرايفرز عندك، افتح الأدمن ← التوصيل واختار «درايفرز عندي».','Open admin':'افتح الأدمن',
+'If you are a driver, send this email to your manager so they add you:':'إذا إنت درايفر، ابعت هالإيميل للمدير تيزيدك:','Open a delivery company account':'افتح حساب شركة توصيل','Company name':'اسم الشركة','Company code (shops use it to link with you)':'كود الشركة (المحلات بيستعملوه ليتربطو فيك)','Company WhatsApp':'واتساب الشركة','Your name':'اسمك','Create company':'إنشاء الشركة',
+'A delivery account only opens this panel. It cannot create catalogues.':'حساب التوصيل بيفتح بس هاللوحة. ما فيه يعمل كتالوج.','Location sharing is off':'مشاركة الموقع مطفية','Turn it on while you are delivering so the shop and the customer can follow you.':'شغّلها وإنت عم توصّل تيقدر المحل والزبون يشوفوك.','▶ Start':'▶ شغّل','■ Stop':'■ وقّف','Location sharing is on':'مشاركة الموقع شغّالة',
+'Drivers seen in the last 2 hours. Refreshes every 15 seconds.':'الدرايفرز يلّي بيّنو آخر ساعتين. بيتحدّث كل 15 ثانية.','Your company code':'كود شركتك','Give this code to shops. They enter it in Admin → Delivery, then you accept them in the Shops tab.':'عطي هالكود للمحلات. بيحطّوه بالأدمن ← التوصيل، وإنت بتقبلن من تاب المحلات.','Team':'الفريق','Add a driver or manager':'زيد درايفر أو مدير','The person must first create an account on this page with their email.':'لازم الشخص يعمل حساب بهالصفحة بإيميله أوّل.','Name':'الاسم','Phone':'التلفون','Role':'الدور','Driver':'درايفر','Manager':'مدير','Add to team':'زيد عالفريق','Shops':'المحلات',
+'New':'جديد','Assigned':'معيّن','On the way':'عالطريق','Done':'خلصو','Map':'الخريطة','Cash':'المصاري','My orders':'طلبياتي',
+'sent':'🟡 جديد','accepted':'🔵 مقبول','assigned':'🟠 معيّن لدرايفر','picked_up':'🚚 عالطريق','delivered':'✅ تسلّم','failed':'⚠️ ما تسلّم','cancelled':'✖ ملغى',
+'Customer':'الزبون','Deliver to':'التوصيل لـ','Pick up from':'الاستلام من','To collect':'المبلغ يلّي بدّو ينقبض','Nothing to collect (paid)':'ما في شي ينقبض (مدفوعة)','Accept':'قبول','Assign driver…':'عيّن درايفر…','Picked up':'استلمت الطلبية','Delivered':'تسلّمت','Failed':'ما تسلّمت','History':'السجلّ','Map ↗':'الخريطة ↗','Call':'اتصل','Collected':'قبضت',
+'Cash with driver':'المصاري مع الدرايفر','Shop received the money':'المحل استلم المصاري','Who received the order?':'مين استلم الطلبية؟','How much did you collect?':'قدّيه قبضت؟','What happened?':'شو صار؟',
+'No orders here.':'ما في طلبيات هون.','Sent':'انبعتت','Picked':'انأخدت','Delivered at':'تسلّمت','Received by':'استلمها','Open orders':'مفتوحة','Need a driver':'بدها درايفر','Cash with drivers':'مصاري مع الدرايفرز','Delivered today':'تسلّمو اليوم',
+'Pending — accept?':'ناطر — بتقبل؟','Decline':'رفض','Linked':'مربوط','Auto send':'إرسال تلقائي','Manual send':'إرسال بعد التأكيد','No shops yet. Share your code.':'بعد ما في محلات. شارك الكود.','Active':'شغّال','Paused':'موقّف','Pause':'وقّف','Activate':'شغّل',
+'Your account is paused. Ask your manager.':'حسابك موقّف. احكي المدير.','Cash still with drivers — not yet handed to the shops':'مصاري بعدها مع الدرايفرز — ما انسلّمت للمحلات','Nothing pending.':'ما في شي معلّق.','Total':'المجموع','orders':'طلبيات',
+'Created':'انعملت','new':'جديدة','confirmed':'مأكّدة','preparing':'عم تتحضّر','ready':'جاهزة','out_for_delivery':'عالطريق','Order placed by the customer':'الزبون بعت الطلبية','Order added':'انزادت الطلبية','created':'انعملت الطلبية','status':'الحالة','payment':'الدفع','deposit':'العربون','Saved.':'انحفظ.','Location shared':'الموقع انبعت','Your phone does not allow location. Allow it in the browser settings.':'التلفون ما عم يسمح بالموقع. اسمحلو من إعدادات المتصفح.'};
+const EV={'created':'🧾 Order received','status':'Status','delivery_sent':'📤 Sent to delivery','delivery_accepted':'🔵 Delivery accepted','delivery_assigned':'🧑‍✈️ Driver assigned','delivery_picked_up':'📦 Picked up from the shop','delivery_delivered':'✅ Delivered','delivery_failed':'⚠️ Delivery failed','delivery_cancelled':'✖ Delivery cancelled','payment':'💳 Payment','cash_with_driver':'💵 Cash collected by driver','cash_settled':'🏦 Shop received the money','cash_none':'💵 Cash reset','deposit':'💰 Deposit'};
+const EVAR={'🧾 Order received':'🧾 وصلت الطلبية','Status':'الحالة','📤 Sent to delivery':'📤 انبعتت للتوصيل','🔵 Delivery accepted':'🔵 التوصيل قبل','🧑‍✈️ Driver assigned':'🧑‍✈️ تعيّن درايفر','📦 Picked up from the shop':'📦 انأخدت من المحل','✅ Delivered':'✅ تسلّمت','⚠️ Delivery failed':'⚠️ ما تسلّمت','✖ Delivery cancelled':'✖ التوصيل انلغى','💳 Payment':'💳 الدفع','💵 Cash collected by driver':'💵 الدرايفر قبض','🏦 Shop received the money':'🏦 المحل استلم المصاري','💵 Cash reset':'💵 المصاري تصفّرت','💰 Deposit':'💰 العربون'};
+let lang='ar';try{lang=localStorage.getItem('raffi-dp-lang')||'ar'}catch(_){}
+const T=s=>lang==='ar'?(AR[s]||EVAR[s]||s):s;
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';$('lang').textContent=lang==='ar'?'EN':'عربي';document.querySelectorAll('[data-t]').forEach(e=>{if(!e.dataset.en)e.dataset.en=e.textContent.trim();e.textContent=T(e.dataset.en)})}
+$('lang').onclick=()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('raffi-dp-lang',lang)}catch(_){}applyLang();render()};
+function msg(t,e){$('msg').textContent=t||'';$('msg').className='msg'+(e?' err':'');if(t&&!e)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},4000)}
+const show=(id,on=true)=>$(id).classList.toggle('hidden',!on);
+const C={sent:['#a16207','#fef9c3'],accepted:['#1d4ed8','#dbeafe'],assigned:['#c2410c','#ffedd5'],picked_up:['#7e22ce','#f3e8ff'],delivered:['#15803d','#dcfce7'],failed:['#b91c1c','#fee2e2'],cancelled:['#475569','#e2e8f0']};
+let me=null,orders=[],done=[],team=[],shops=[],tab='open',timer=null,map=null,layer=null,openHist={};
+const isMgr=()=>me&&me.role==='manager';
+const tm=s=>s?new Date(s).toLocaleString(lang==='ar'?'ar-LB':undefined,{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}):'';
+const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d&&d.length<=8)d='961'+d.replace(/^0+/,'');return d};
+async function rpc(n,a){const r=await sb.rpc(n,a||{});if(r.error)throw r.error;return r.data}
+
+/* ---------- auth ---------- */
+$('signin').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pw').value});if(r.error)msg(r.error.message,true);else boot()};
+$('signup').onclick=async()=>{const email=$('email').value.trim(),password=$('pw').value;if(password.length<8){msg(lang==='ar'?'كلمة السر لازم تكون 8 أحرف أو أكتر.':'Use at least 8 characters.',true);return}const r=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split('?')[0]}});if(r.error){msg(r.error.message,true);return}if(r.data.session)boot();else msg(lang==='ar'?'📧 بعتنالك لينك تأكيد عالإيميل. افتحو وبعدين ادخل.':'📧 We sent a confirmation link. Open it, then sign in.')};
+$('forgot').onclick=async()=>{const email=$('email').value.trim();if(!email){msg(T('Email')+'?',true);return}await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/admin.html?type=recovery'});msg(lang==='ar'?'إذا الإيميل موجود، بعتنالك لينك.':'If this email has an account, a reset link was sent.')};
+$('out').onclick=async()=>{stopGps();await sb.auth.signOut();location.reload()};
+
+async function boot(){applyLang();const {data}=await sb.auth.getSession();const u=data.session&&data.session.user;show('out',!!u);
+ if(!u){show('auth');show('setup',false);show('app',false);return}show('auth',false);$('who').textContent=u.email;
+ try{me=await rpc('mc_dp_me');if(me)me.user_id=u.id}catch(e){msg(e.message,true);return}
+ if(!me||!me.partner){show('setup');show('app',false);$('myEmail').textContent=u.email;show('setupShop',!!(me&&me.has_shop));show('setupNew',!(me&&me.has_shop));return}
+ if(!me.active){show('setup',false);msg(T('Your account is paused. Ask your manager.'),true);return}
+ show('setup',false);show('app');$('brand').textContent='🚚 '+me.partner.name;$('who').textContent=(me.display_name||u.email)+' · '+T(isMgr()?'Manager':'Driver');$('myCode').textContent=me.partner.code;
+ if(localStorage.getItem('raffi-dp-gps')==='1')startGps();
+ await load();if(timer)clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load(true)},15000)}
+$('cCreate').onclick=async()=>{try{await rpc('mc_dp_create_partner',{p_name:$('cName').value,p_code:$('cCode').value,p_whatsapp:$('cWa').value,p_display_name:$('cMe').value});boot()}catch(e){msg(e.message,true)}};
+
+/* ---------- data ---------- */
+async function load(silent){try{const jobs=[rpc('mc_dp_orders',{p_scope:'open'}),rpc('mc_dp_orders',{p_scope:'done'})];if(isMgr())jobs.push(rpc('mc_dp_team'),me.partner.own?Promise.resolve([]):rpc('mc_dp_shops'));const r=await Promise.all(jobs);orders=r[0]||[];done=r[1]||[];if(isMgr()){team=r[2]||[];shops=r[3]||[]}render()}catch(e){if(!silent)msg(e.message,true)}}
+function tabs(){const t=[];const c=s=>orders.filter(o=>s.includes(o.status)).length;
+ if(isMgr()){t.push(['open',T('New'),c(['sent','accepted'])],['assigned',T('Assigned'),c(['assigned'])],['way',T('On the way'),c(['picked_up'])],['done',T('Done'),0],['map',T('Map'),0],['cash',T('Cash'),done.concat(orders).filter(o=>o.cash_status==='with_driver').length],['team',T('Team'),0]);if(!me.partner.own)t.push(['shops',T('Shops'),shops.filter(s=>s.status==='pending').length])}
+ else t.push(['open',T('My orders'),orders.length],['done',T('Done'),0],['cash',T('Cash'),done.concat(orders).filter(o=>o.cash_status==='with_driver').length]);return t}
+function render(){if(!me||!me.partner)return;const ts=tabs();if(!ts.some(x=>x[0]===tab))tab='open';
+ $('tabs').innerHTML=ts.map(x=>`<button class="tab${x[0]===tab?' on':''}" data-tab="${x[0]}">${esc(x[1])}${x[2]?`<b>${x[2]}</b>`:''}</button>`).join('');
+ show('vOrders',['open','assigned','way','done'].includes(tab));show('vMap',tab==='map');show('vCash',tab==='cash');show('vTeam',tab==='team');show('vShops',tab==='shops');
+ if(tab==='map')drawMap();if(tab==='cash')drawCash();if(tab==='team')drawTeam();if(tab==='shops')drawShops();
+ if(!['open','assigned','way','done'].includes(tab))return;
+ const today=new Date().toDateString();const wc=done.concat(orders).filter(o=>o.cash_status==='with_driver');
+ $('stats').innerHTML=isMgr()?[[T('Open orders'),orders.length],[T('Need a driver'),orders.filter(o=>!o.driver_id).length],[T('Cash with drivers'),sum(wc)],[T('Delivered today'),done.filter(o=>o.status==='delivered'&&o.delivered_at&&new Date(o.delivered_at).toDateString()===today).length]].map(x=>`<div class="stat"><b>${x[1]}</b>${esc(x[0])}</div>`).join(''):'';
+ let list=tab==='done'?done:orders.filter(o=>!isMgr()||(tab==='open'?['sent','accepted'].includes(o.status):tab==='assigned'?o.status==='assigned':o.status==='picked_up'));
+ $('list').innerHTML=list.map(card).join('')||`<div class="panel hint">${T('No orders here.')}</div>`;
+ Object.keys(openHist).forEach(id=>{const el=document.querySelector(`[data-o="${id}"] .hist`);if(el)el.innerHTML=openHist[id]})}
+const sum=l=>{const by={};l.forEach(o=>{const c=o.currency||'USD';by[c]=(by[c]||0)+Number(o.cash_collected||0)});return Object.entries(by).map(([c,v])=>money(v,c)).join(' + ')||'0'};
+function card(o){const c=C[o.status]||C.sent,cur=o.currency||'USD',col=Number(o.collect)||0,closed=['delivered','failed','cancelled'].includes(o.status);
+ const map=o.lat!=null?`https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}`:(o.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.address):'');
+ const ph=digits(o.customer_phone),drivers=team.filter(m=>m.active);
+ const items=(o.items||[]).map(i=>`${esc(i.quantity)} × ${esc(i.name)}${i.unit?' <small>('+esc(i.unit)+')</small>':''}`).join(' · ');
+ const a=[];
+ if(!closed){
+  if(isMgr()&&o.status==='sent')a.push(`<button class="btn pri" data-act="accepted">✔ ${T('Accept')}</button>`);
+  if(isMgr())a.push(`<select data-assign style="width:auto"><option value="">${T('Assign driver…')}</option>${drivers.map(m=>`<option value="${m.user_id}" ${m.user_id===o.driver_id?'selected':''}>${esc(m.name)}${m.open_orders?' ('+m.open_orders+')':''}</option>`).join('')}</select>`);
+  if(['sent','accepted','assigned'].includes(o.status)&&(o.driver_id||isMgr()))a.push(`<button class="btn go" data-act="picked_up">📦 ${T('Picked up')}</button>`);
+  if(o.status==='picked_up')a.push(`<button class="btn go" data-act="delivered">✅ ${T('Delivered')}</button>`);
+  a.push(`<button class="btn warn" data-act="failed">⚠️ ${T('Failed')}</button>`)}
+ if(col>0&&o.cash_status==='none'&&['picked_up','delivered'].includes(o.status))a.push(`<button class="btn cash" data-cash="${col}">💵 ${T('Collected')} ${money(col,cur)}</button>`);
+ if(ph)a.push(`<a class="btn" href="tel:+${ph}">📞 ${T('Call')}</a><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${ph}">💬</a>`);
+ if(map)a.push(`<a class="btn" target="_blank" rel="noopener" href="${esc(map)}">🗺 ${T('Map ↗')}</a>`);
+ a.push(`<button class="btn" data-hist>🕘 ${T('History')}</button>`);
+ const cash=o.cash_status==='with_driver'?`<div class="st" style="--c:#854d0e;--b:#fef08a;display:inline-block;margin-top:6px">💵 ${T('Cash with driver')}: ${money(o.cash_collected,cur)}</div>`:o.cash_status==='settled'?`<div class="st" style="--c:#15803d;--b:#dcfce7;display:inline-block;margin-top:6px">🏦 ${T('Shop received the money')}</div>`:'';
+ return `<article class="o" data-o="${o.id}" style="--c:${c[0]};--b:${c[1]}"><div class="oh"><div><b>#${esc(o.order_number)}</b> · ${esc(o.shop)}${o.driver_name?` · 🧑‍✈️ ${esc(o.driver_name)}`:''}${o.delivery_date?`<div class="hint">📅 ${esc(o.delivery_date)} ${esc(o.delivery_time||'')}</div>`:''}</div><span class="st">${T(o.status)}</span></div>
+ <div class="kv"><div><b>${T('Pick up from')}</b><br>${esc(o.shop)}<br>${esc(o.shop_address||'')}</div><div><b>${T('Deliver to')}</b><br>${esc(o.customer_name)} · <span dir="ltr">${esc(o.customer_phone)}</span><br>${esc(o.zone?o.zone+' — ':'')}${esc(o.address||'')}</div></div>
+ <div class="items">${items}</div>${o.notes?`<div class="hint">📝 ${esc(o.notes)}</div>`:''}
+ <div class="money">${col>0?`${T('To collect')}: ${money(col,cur)}`:`<span class="hint">${T('Nothing to collect (paid)')}</span>`}</div>${cash}
+ <div class="times">${o.sent_at?T('Sent')+' '+tm(o.sent_at):''}${o.picked_up_at?' · '+T('Picked')+' '+tm(o.picked_up_at):''}${o.delivered_at?' · '+T('Delivered at')+' '+tm(o.delivered_at):''}${o.received_by?' · '+T('Received by')+': '+esc(o.received_by):''}${o.note?' · ⚠️ '+esc(o.note):''}</div>
+ <div class="acts">${a.join('')}</div><div class="hist"></div></article>`}
+
+$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}};
+$('list').addEventListener('change',async e=>{const s=e.target.closest('[data-assign]');if(!s||!s.value)return;const id=s.closest('[data-o]').dataset.o;try{await rpc('mc_dp_assign',{p_order_id:id,p_driver_id:s.value});msg(T('Saved.'));load()}catch(x){msg(x.message,true)}});
+$('list').addEventListener('click',async e=>{const card=e.target.closest('[data-o]');if(!card)return;const id=card.dataset.o,o=orders.concat(done).find(x=>x.id===id);
+ const h=e.target.closest('[data-hist]');if(h){if(openHist[id]){delete openHist[id];card.querySelector('.hist').innerHTML='';return}try{const ev=await rpc('mc_dp_order_events',{p_order_id:id});openHist[id]='<ol>'+ev.map(x=>`<li><b>${tm(x.at)}</b> — ${esc(T(EV[x.event]||x.event))}${x.detail?' · '+esc(T(x.detail)):''}${x.who?' <span class="hint">('+esc(x.who)+')</span>':''}</li>`).join('')+'</ol>';card.querySelector('.hist').innerHTML=openHist[id]}catch(x){msg(x.message,true)}return}
+ const k=e.target.closest('[data-cash]');if(k){const v=prompt(T('How much did you collect?'),k.dataset.cash);if(v===null)return;try{await rpc('mc_dp_collect_cash',{p_order_id:id,p_amount:Number(v)});msg(T('Saved.'));load()}catch(x){msg(x.message,true)}return}
+ const b=e.target.closest('[data-act]');if(!b)return;const st=b.dataset.act;let note=null,rec=null;
+ if(st==='failed'){note=prompt(T('What happened?'));if(note===null)return}
+ if(st==='delivered'){rec=prompt(T('Who received the order?'),o&&o.customer_name||'');if(rec===null)return}
+ b.disabled=true;try{await rpc('mc_dp_set_status',{p_order_id:id,p_status:st,p_note:note,p_received_by:rec});
+  if(st==='delivered'&&o&&Number(o.collect)>0&&o.cash_status==='none'){const v=prompt(T('How much did you collect?'),o.collect);if(v!==null&&v!=='')await rpc('mc_dp_collect_cash',{p_order_id:id,p_amount:Number(v)})}
+  if(st==='picked_up'&&!gpsId)startGps();msg(T('Saved.'));load()}catch(x){msg(x.message,true);b.disabled=false}});
+
+/* ---------- cash ---------- */
+function drawCash(){const l=done.concat(orders).filter(o=>o.cash_status==='with_driver');const by={};l.forEach(o=>{const k=(o.driver_name||'—')+' → '+o.shop;(by[k]=by[k]||[]).push(o)});
+ $('cashBox').innerHTML=`<div class="panel"><h2>${T('Cash still with drivers — not yet handed to the shops')}</h2>${Object.keys(by).length?Object.entries(by).map(([k,v])=>`<div class="team"><div><b>${esc(k)}</b><div class="hint">${v.length} ${T('orders')}: ${v.map(o=>'#'+esc(o.order_number)).join(', ')}</div></div><b class="money">${sum(v)}</b></div>`).join('')+`<div class="team"><b>${T('Total')}</b><b class="money">${sum(l)}</b></div>`:`<p class="hint">${T('Nothing pending.')}</p>`}</div>`}
+
+/* ---------- team & shops ---------- */
+function drawTeam(){$('teamList').innerHTML=team.map(m=>`<div class="team"><div><b>${esc(m.name)}</b> · ${T(m.role==='manager'?'Manager':'Driver')}<div class="hint" dir="ltr">${esc(m.email||'')} ${esc(m.phone||'')}</div><div class="hint">${m.loc_at?'📍 '+tm(m.loc_at):''}${m.open_orders?' · 📦 '+m.open_orders:''}</div></div>${m.user_id!==me.user_id?`<button class="btn ${m.active?'warn':'go'}" data-mem="${m.user_id}" data-on="${m.active?0:1}">${T(m.active?'Pause':'Activate')}</button>`:''}</div>`).join('')}
+$('teamList').onclick=async e=>{const b=e.target.closest('[data-mem]');if(!b)return;try{await rpc('mc_dp_set_member_active',{p_user_id:b.dataset.mem,p_active:b.dataset.on==='1'});load()}catch(x){msg(x.message,true)}};
+$('mAdd').onclick=async()=>{try{await rpc('mc_dp_add_member',{p_email:$('mEmail').value.trim(),p_role:$('mRole').value,p_name:$('mName').value,p_phone:$('mPhone').value});['mEmail','mName','mPhone'].forEach(i=>$(i).value='');msg(T('Saved.'));load()}catch(x){msg(x.message,true)}};
+function drawShops(){$('shopList').innerHTML=shops.map(s=>`<div class="team"><div><b>${esc(s.name)}</b><div class="hint">${esc(s.pickup_address||'')} · <span dir="ltr">${esc(s.whatsapp||'')}</span></div><div class="hint">${s.status==='active'?'✅ '+T('Linked')+' · '+T(s.send_mode==='auto'?'Auto send':'Manual send'):'⏳ '+T('Pending — accept?')}</div></div>${s.status==='pending'?`<div class="row"><button class="btn go" data-shop="${s.business_id}" data-ok="1">${T('Accept')}</button><button class="btn warn" data-shop="${s.business_id}" data-ok="0">${T('Decline')}</button></div>`:''}</div>`).join('')||`<p class="hint">${T('No shops yet. Share your code.')}</p>`}
+$('shopList').onclick=async e=>{const b=e.target.closest('[data-shop]');if(!b)return;try{await rpc('mc_dp_answer_link',{p_business_id:b.dataset.shop,p_accept:b.dataset.ok==='1'});load()}catch(x){msg(x.message,true)}};
+
+/* ---------- live map ---------- */
+function drawMap(){if(!window.L){$('map').textContent='Map could not load.';return}if(!map){map=L.map('map').setView([33.89,35.5],10);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+ setTimeout(()=>map.invalidateSize(),50);layer.clearLayers();const pts=[];const fresh=Date.now()-2*3600e3;
+ team.filter(m=>m.lat!=null&&new Date(m.loc_at).getTime()>fresh).forEach(m=>{const p=[m.lat,m.lng];pts.push(p);L.marker(p,{icon:L.divIcon({className:'',html:`<div style="background:#0f2f27;color:#fff;border-radius:99px;padding:4px 9px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px #0004">🛵 ${esc(m.name)}</div>`})}).addTo(layer).bindPopup(`<b>${esc(m.name)}</b><br>${tm(m.loc_at)}${m.open_orders?'<br>📦 '+m.open_orders:''}`)});
+ orders.filter(o=>o.lat!=null).forEach(o=>{const p=[o.lat,o.lng];pts.push(p);L.circleMarker(p,{radius:8,color:(C[o.status]||C.sent)[0],fillOpacity:.8}).addTo(layer).bindPopup(`<b>#${esc(o.order_number)}</b> ${esc(o.customer_name)}<br>${esc(o.address||'')}<br>${T(o.status)}${o.driver_name?' · '+esc(o.driver_name):''}`)});
+ if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:14})}
+
+/* ---------- GPS sharing ---------- */
+let gpsId=null,lastSent=0,wake=null;
+function startGps(){if(!navigator.geolocation){msg(T('Your phone does not allow location. Allow it in the browser settings.'),true);return}
+ gpsId=navigator.geolocation.watchPosition(async p=>{if(Date.now()-lastSent<12000)return;lastSent=Date.now();const cur=orders.find(o=>o.status==='picked_up'&&(o.driver_id===me.user_id||!isMgr()));
+  try{await rpc('mc_dp_share_location',{p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_accuracy:p.coords.accuracy,p_order_id:cur?cur.id:null});$('gpsS').textContent=T('Location shared')+' · '+tm(new Date())}catch(e){$('gpsS').textContent=e.message}},
+  e=>{msg(T('Your phone does not allow location. Allow it in the browser settings.'),true);stopGps()},{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+ try{localStorage.setItem('raffi-dp-gps','1')}catch(_){}$('gps').classList.add('on');$('gpsT').textContent=T('Location sharing is on');$('gpsB').textContent=T('■ Stop');
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}
+function stopGps(){if(gpsId!=null)navigator.geolocation.clearWatch(gpsId);gpsId=null;try{localStorage.setItem('raffi-dp-gps','0')}catch(_){}$('gps').classList.remove('on');$('gpsT').textContent=T('Location sharing is off');$('gpsB').textContent=T('▶ Start');if(wake){wake.release().catch(()=>{});wake=null}}
+$('gpsB').onclick=()=>gpsId!=null?stopGps():startGps();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpsId!=null&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})});
+
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(boot,0)});boot().catch(e=>msg(e.message,true));
+})();
+</script></body></html>

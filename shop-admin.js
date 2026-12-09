@@ -182,12 +182,35 @@
     say(r.data.enabled ? '✓ Pre-orders are on.' + (r.data.deposit_on && !pm.whish && !pm.omt ? ' Tip: fill your Whish or OMT details below so customers know how to pay the deposit.' : '') : '✓ Pre-orders are off.');
   }
 
+
+  /* ------------------- Delivery company / own drivers (V43–V44) ------------------- */
+  async function deliveryCard() {
+    const el = $('dpAdmin'); if (!el) return; const b = biz();
+    const r = await sb().rpc('mc_saas_delivery_link_get', { p_business_id: b.id });
+    if (r.error) { el.innerHTML = `<div class="sh-card"><h3>🛵 Delivery drivers</h3><p class="hint">${esc(r.error.message)}</p></div>`; return; }
+    const k = r.data;
+    const mode = k && k.status === 'active' ? `<label for="dpMode">When an order arrives</label><select id="dpMode"><option value="manual">I confirm it first, then press “Send to delivery” in Orders</option><option value="auto">Send every delivery order automatically</option></select>` : '';
+    el.innerHTML = `<div class="sh-card dp-card"><h3>🛵 Delivery drivers</h3>
+      ${!k ? `<p class="hint">Choose who delivers your orders. Every step is saved: who sent it, which driver took it, pick-up and delivery times, who received it, and the money. You, the driver and the customer can follow the driver live.</p>
+        <div class="dp-opts"><div><b>🏢 A delivery company</b><p class="hint">e.g. Yalla Wassel. Ask them for their company code.</p><div class="row"><input id="dpCode" placeholder="Company code" dir="ltr" style="max-width:220px"><button type="button" class="btn primary" id="dpLink">Send link request</button></div></div>
+        <div><b>🧑‍✈️ My own drivers</b><p class="hint">You manage your drivers in the delivery panel: add them by email, assign orders, see them on the map.</p><button type="button" class="btn primary" id="dpOwn">Use my own drivers</button></div></div>`
+      : `<p><b>${k.own ? '🧑‍✈️ Your own drivers' : '🏢 ' + esc(k.name)}</b> — ${k.status === 'active' ? '✅ linked' : '⏳ waiting for ' + esc(k.name) + ' to accept'}${k.whatsapp && !k.own ? ` · <a href="https://wa.me/${esc(String(k.whatsapp).replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp them</a>` : ''}</p>
+        ${mode}<div class="row" style="margin-top:10px">${k.own ? '<a class="btn primary" href="delivery.html">Open the delivery panel (drivers, map, cash)</a>' : ''}<button type="button" class="btn" id="dpEnd">${k.own ? 'Stop using own drivers' : k.status === 'active' ? 'Unlink' : 'Cancel request'}</button></div>
+        <p class="hint">Delivered orders show “Cash with driver” until you press “Received money” in Orders — then the order becomes paid.</p>`}</div>`;
+    if (!$('dpCss')) { const c = document.createElement('style'); c.id = 'dpCss'; c.textContent = '.dp-card{border:2px solid #1f6b54}.dp-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dp-opts>div{background:#f6f8f7;border-radius:12px;padding:12px}@media(max-width:700px){.dp-opts{grid-template-columns:1fr}}'; document.head.appendChild(c); }
+    const done = (x, okMsg) => { if (x.error) say(x.error.message, true); else { say(okMsg); deliveryCard(); } };
+    if ($('dpLink')) $('dpLink').onclick = async () => done(await sb().rpc('mc_saas_delivery_link_request', { p_business_id: b.id, p_code: $('dpCode').value.trim() }), '✓ Request sent. The company must accept it.');
+    if ($('dpOwn')) $('dpOwn').onclick = async () => done(await sb().rpc('mc_saas_own_fleet', { p_business_id: b.id, p_send_mode: 'manual' }), '✓ Own drivers ready. Open the delivery panel to add them.');
+    if ($('dpMode')) { $('dpMode').value = k.send_mode === 'auto' ? 'auto' : 'manual'; $('dpMode').onchange = async () => done(await sb().rpc('mc_saas_delivery_link_set', { p_business_id: b.id, p_send_mode: $('dpMode').value, p_end: false }), '✓ Saved.'); }
+    if ($('dpEnd')) $('dpEnd').onclick = async () => { if (!confirm('Stop sending orders to this delivery?')) return; done(await sb().rpc('mc_saas_delivery_link_set', { p_business_id: b.id, p_send_mode: 'manual', p_end: true }), '✓ Unlinked.'); };
+  }
+
   /* ------------------- Delivery & payments page ------------------- */
   let zones = [], codes = [];
   function shopPage() {
     const sec = $('mcShopPage'); if (!sec || !biz()) return;
     const b = biz(), pm = b.pay_methods || {};
-    sec.innerHTML = `<h2>🚚 Delivery, discounts &amp; payments</h2><div id="poAdmin"></div>
+    sec.innerHTML = `<h2>🚚 Delivery, discounts &amp; payments</h2><div id="dpAdmin"></div><div id="poAdmin"></div>
       <div class="sh-card"><h3>🌍 Catalogue language</h3><p class="hint">Customers can switch between English and Arabic at any time. Choose what they see first.</p>
         <div class="grid"><div><label for="shLang">Language customers see first</label><select id="shLang"><option value="en">English</option><option value="ar">العربية (right to left)</option></select></div>
         <div><label for="shDescAr">Arabic catalogue description</label><input id="shDescAr" dir="rtl" placeholder="وصف المتجر بالعربي"></div></div>
@@ -218,7 +241,7 @@
     $('shSave').onclick = saveSettings; $('shAddZone').onclick = () => { zones.push({ id: null, name: '', name_ar: '', fee: 0, free_over: null, min_order: null, eta: '', is_active: true }); drawZones(); };
     $('shZones').addEventListener('click', zoneClick); $('shAddCode').onclick = addCode; $('shCodes').addEventListener('click', codeClick);
     $('shCats').addEventListener('change', async e => { const i = e.target.closest('[data-cat]'); if (!i) return; const r = await sb().rpc('mc_saas_set_category_ar', { p_business_id: b.id, p_name: i.dataset.cat, p_name_ar: i.value }); say(r.error ? r.error.message : '✓ Arabic name saved for ' + i.dataset.cat, !!r.error); });
-    preorderCard();
+    preorderCard(); deliveryCard();
     loadShop();
   }
   async function loadShop() {
