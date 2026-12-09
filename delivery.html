@@ -39,8 +39,8 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cdd8d0;border-ra
 <div id="setupShop" class="hidden"><p data-t>This account belongs to a shop. To deliver with your own drivers, open Admin → Delivery and choose “My own drivers”.</p><a class="btn pri" href="admin.html" data-t>Open admin</a></div>
 <div id="setupNew"><p class="hint"><span data-t>If you are a driver, send this email to your manager so they add you:</span> <b id="myEmail" dir="ltr"></b></p>
 <h2 style="margin-top:16px" data-t>Open a delivery company account</h2>
-<label data-t>Company name</label><input id="cName" placeholder="Yalla Wassel">
-<label data-t>Company code (shops use it to link with you)</label><input id="cCode" dir="ltr" placeholder="yallawassel">
+<label data-t>Company name</label><input id="cName">
+<label data-t>Company code (shops use it to link with you)</label><input id="cCode" dir="ltr" placeholder="e.g. fastdelivery">
 <label data-t>Company WhatsApp</label><input id="cWa" dir="ltr" placeholder="96170123456">
 <label data-t>Your name</label><input id="cMe">
 <button class="btn pri" id="cCreate" style="margin-top:12px" data-t>Create company</button>
@@ -58,7 +58,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cdd8d0;border-ra
   <label data-t>Email</label><input id="mEmail" type="email" dir="ltr"><div class="row"><div style="flex:1"><label data-t>Name</label><input id="mName"></div><div style="flex:1"><label data-t>Phone</label><input id="mPhone" dir="ltr"></div></div>
   <label data-t>Role</label><select id="mRole"><option value="driver" data-t>Driver</option><option value="manager" data-t>Manager</option></select>
   <button class="btn pri" id="mAdd" style="margin-top:12px" data-t>Add to team</button></div></section>
- <section id="vShops" class="hidden"><div class="panel"><h2 data-t>Shops</h2><div id="shopList"></div></div></section>
+ <section id="vShops" class="hidden"><div class="panel"><h2 data-t>Your company code</h2><span class="code" id="myCode2"></span><p class="hint" data-t>Give this code to shops. They enter it in Admin → Delivery, then you accept them in the Shops tab.</p></div><div class="panel"><h2 data-t>Shops</h2><div id="shopList"></div></div></section>
 </div>
 </main>
 <script>
@@ -103,7 +103,7 @@ async function boot(){applyLang();const {data}=await sb.auth.getSession();const 
  try{me=await rpc('mc_dp_me');if(me)me.user_id=u.id}catch(e){msg(e.message,true);return}
  if(!me||!me.partner){show('setup');show('app',false);$('myEmail').textContent=u.email;show('setupShop',!!(me&&me.has_shop));show('setupNew',!(me&&me.has_shop));return}
  if(!me.active){show('setup',false);msg(T('Your account is paused. Ask your manager.'),true);return}
- show('setup',false);show('app');$('brand').textContent='🚚 '+me.partner.name;$('who').textContent=(me.display_name||u.email)+' · '+T(isMgr()?'Manager':'Driver');$('myCode').textContent=me.partner.code;
+ show('setup',false);show('app');$('brand').textContent='🚚 '+me.partner.name;$('who').textContent=(me.display_name||u.email)+' · '+T(isMgr()?'Manager':'Driver');$('myCode').textContent=me.partner.code;$('myCode2').textContent=me.partner.code;
  if(localStorage.getItem('raffi-dp-gps')==='1')startGps();
  await load();if(timer)clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load(true)},15000)}
 $('cCreate').onclick=async()=>{try{await rpc('mc_dp_create_partner',{p_name:$('cName').value,p_code:$('cCode').value,p_whatsapp:$('cWa').value,p_display_name:$('cMe').value});boot()}catch(e){msg(e.message,true)}};
