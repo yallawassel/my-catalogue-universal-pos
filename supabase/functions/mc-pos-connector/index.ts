@@ -185,15 +185,12 @@ Deno.serve(async (req) => {
     const unitSet = mode === "full" && !!u1 && raw.unit_only !== true;
     if (!barcode && !posId && !sku) { out.push({ i, action: "skip", reason: "No barcode, POS ID or SKU", name }); return; }
 
-    // 0. POS product ID first: it is the POS's own exact id. After products are merged in the POS, the kept product
-    //    may carry the barcode of the removed one — matching by barcode first would update the dead copy instead.
-    let product: P | undefined; let unit: (typeof units)[number] | undefined; let match = "";
-    if (posId) { const a = byPosId.get(posId) || []; if (a.length === 1) { product = a[0]; match = "POS ID"; } }
     // 1. unit barcode (multi-barcode products, e.g. POS packaging units)
+    let product: P | undefined; let unit: (typeof units)[number] | undefined; let match = "";
     if (barcode) {
-      const ub = (unitByBarcode.get(key(barcode)) || []).filter((x) => !product || x.product_id === product.id);
-      if (ub.length > 1 && !product) { out.push({ i, action: "skip", reason: "Duplicate unit barcode in catalogue", name }); return; }
-      if (ub.length === 1) { unit = ub[0]; if (!product) { product = productById.get(unit.product_id); match = unit.is_base_unit ? "Barcode" : "Unit barcode"; } }
+      const ub = unitByBarcode.get(key(barcode)) || [];
+      if (ub.length > 1) { out.push({ i, action: "skip", reason: "Duplicate unit barcode in catalogue", name }); return; }
+      if (ub.length === 1) { unit = ub[0]; product = productById.get(unit.product_id); match = unit.is_base_unit ? "Barcode" : "Unit barcode"; }
     }
     const pick = (m: Map<string, P[]>, k2: string, label: string) => {
       if (product || !k2) return true; const a = m.get(k2) || [];
@@ -203,6 +200,12 @@ Deno.serve(async (req) => {
     if (!pick(byBarcode, key(barcode), "Barcode")) return;
     if (!pick(byPosId, posId, "POS ID")) return;
     if (!pick(bySku, key(sku), "SKU")) return;
+    // After products are merged in the POS, the kept product may carry the barcode of the removed one. If the barcode
+    // points to a catalogue product that belongs to ANOTHER POS id, and this POS id has its own catalogue product, use that one.
+    if (product && posId && str(product.pos_product_id) && str(product.pos_product_id) !== posId) {
+      const a = byPosId.get(posId) || [];
+      if (a.length === 1 && a[0].id !== product.id) { product = a[0]; match = "POS ID (barcode moved)"; if (unit && unit.product_id !== product.id) unit = undefined; }
+    }
 
     if (product) {
       seen.add(product.id);
@@ -362,8 +365,8 @@ Deno.serve(async (req) => {
   if (mode === "full") {
     for (const c of created) if (c && c.id) seen.add(c.id);
     const ids = [...seen];
-    for (let s = 0; s < ids.length; s += 400) {
-      const { error } = await admin.from("mc_saas_products").update({ pos_seen_at: now }).eq("business_id", biz.id).in("id", ids.slice(s, s + 400));
+    for (let s = 0; s < ids.length; s += 100) {
+      const { error } = await admin.from("mc_saas_products").update({ pos_seen_at: now }).eq("business_id", biz.id).in("id", ids.slice(s, s + 100));
       if (error) { errors.push(`Seen stamp: ${error.message}`); break; }
     }
   }

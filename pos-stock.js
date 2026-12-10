@@ -513,6 +513,28 @@
     };
   }
 
+  /* ---------- products deleted or merged in the shop's own POS (e.g. AntiSoft) ---------- */
+  $('itGone').onclick = async () => {
+    let r; try { r = await sb.rpc('mc_saas_pos_gone_products', { p_business_id: P.biz.id }); if (r.error) throw r.error; } catch (e) { return P.isNetErr(e) ? P.toast('This needs the internet.', true) : P.err(e); }
+    const d = r.data || {}, list = d.items || [];
+    if (!d.ready) return P.modal('🧹 Removed from your POS', '<p>Not ready yet. After the next full sync from your POS (usually within the hour), products deleted or merged there will be listed here.</p>');
+    const b = P.modal('🧹 Removed from your POS', `<p class="muted">${list.length ? `<b>${list.length}</b> product(s) were not in the last sync from your POS (${P.dt(d.last_sync)}). They were deleted or merged there. Choose what to do with them here — nothing is removed by itself.` : '✅ Everything in Raffi is still in your POS. Nothing to clean.'}</p>
+      ${list.length ? `<label class="check"><input type="checkbox" id="goAll" checked> Select all</label><div class="gone-list" style="max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${list.map(x => `<label class="check" style="display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)"><input type="checkbox" data-gone="${x.id}" checked><span><b>${esc(x.name)}</b> <small class="muted">${esc(x.barcode || '')}${x.pos_product_id ? ' · POS ' + esc(x.pos_product_id) : ''}${x.shown === false ? ' · hidden online' : ''}${x.seen ? ' · last seen ' + P.dt(x.seen) : ''}</small></span></label>`).join('')}</div>
+      <div class="sheet-foot"><button class="btn" type="button" id="goHide">🙈 Hide them</button><button class="btn danger" type="button" id="goDel">🗑️ Delete them</button></div>` : ''}`, { wide: true });
+    if (!list.length) return;
+    const picked = () => [...b.querySelectorAll('[data-gone]:checked')].map(x => x.dataset.gone);
+    b.querySelector('#goAll').onchange = e => b.querySelectorAll('[data-gone]').forEach(x => x.checked = e.target.checked);
+    const run = async mode => {
+      const ids = picked(); if (!ids.length) return P.toast('Choose at least one product.', true);
+      if (!await P.confirm(mode === 'delete' ? 'Delete ' + ids.length + ' product(s)?' : 'Hide ' + ids.length + ' product(s)?', mode === 'delete' ? 'They are removed from the catalogue and the till for good. Past sales keep their lines.' : 'They disappear from the online catalogue. You can show them again later.', mode === 'delete' ? 'Delete' : 'Hide')) return;
+      const x = await sb.rpc('mc_saas_products_remove', { p_business_id: P.biz.id, p_ids: ids, p_mode: mode });
+      if (x.error) return P.err(x.error);
+      P.close(); P.toast(`✅ ${x.data} product(s) ${mode === 'delete' ? 'deleted' : 'hidden'}.`);
+      loaded = false; loadItems(true); P.loadData && P.loadData().catch(() => { });
+    };
+    b.querySelector('#goHide').onclick = () => run('hide'); b.querySelector('#goDel').onclick = () => run('delete');
+  };
+
   P.hooks.tab_items = () => loadItems();
   P.hooks.tab_purchases = () => loadPurchases();
 })();

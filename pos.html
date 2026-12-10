@@ -149,7 +149,7 @@
 
     <!-- ITEMS & STOCK -->
     <section class="tab" id="tab-items">
-      <div class="tab-head"><h2>Items &amp; stock</h2><div class="tools"><input id="itSearch" type="search" placeholder="Name, barcode, SKU"><select id="itFilter"><option value="all">All items</option><option value="low">Low stock / reorder</option><option value="out">Out of stock</option><option value="nocost">No cost price</option><option value="untracked">Stock not counted</option><option value="hidden">Hidden items</option></select><button class="btn" id="itCount" type="button" data-perm="stocktake">🔢 Stock count</button><button class="btn" id="itLabels" type="button">🏷️ Labels</button><button class="btn" id="itXlsx" type="button">📗 Excel</button><button class="btn primary" id="itAdd" type="button">＋ New item</button></div></div>
+      <div class="tab-head"><h2>Items &amp; stock</h2><div class="tools"><input id="itSearch" type="search" placeholder="Name, barcode, SKU"><select id="itFilter"><option value="all">All items</option><option value="low">Low stock / reorder</option><option value="out">Out of stock</option><option value="nocost">No cost price</option><option value="untracked">Stock not counted</option><option value="hidden">Hidden items</option></select><button class="btn" id="itCount" type="button" data-perm="stocktake">🔢 Stock count</button><button class="btn" id="itGone" type="button" data-role="manager">🧹 Removed from POS</button><button class="btn" id="itLabels" type="button">🏷️ Labels</button><button class="btn" id="itXlsx" type="button">📗 Excel</button><button class="btn primary" id="itAdd" type="button">＋ New item</button></div></div>
       <div class="kpis" id="itKpis"></div>
       <div class="table" id="itList"></div>
       <button class="btn ghost" id="itMore" type="button" hidden>Show more</button>
@@ -267,6 +267,6 @@
 <script src="scan-fields.js?v=1"></script><script src="scan.js?v=23"></script><script src="pos-sell.js?v=4"></script>
 <script src="pos-office.js?v=2"></script>
 <script src="pos-reports.js"></script>
-<script src="pos-stock.js?v=3"></script>
+<script src="pos-stock.js?v=4"></script>
 </body>
 </html>
