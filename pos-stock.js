@@ -106,7 +106,7 @@
       <h4 style="margin:12px 0 4px">Second unit (optional)</h4>
       <div class="row4"><div><label for="eiL2">Unit name</label><input id="eiL2" value="${v('label2')}" placeholder="e.g. Box"></div><div><label for="eiP2">Price USD</label><input id="eiP2" type="number" min="0" step="0.01" value="${v('price2')}"></div>
       <div><label for="eiN2">Pieces in it</label><input id="eiN2" type="number" min="0" step="any" value="${v('pieces2')}" placeholder="e.g. 450"></div><div><label for="eiW2">Wholesale price</label><input id="eiW2" type="number" min="0" step="0.01" value="${v('wholesale_price2')}" placeholder="optional"></div></div>
-      <label class="check"><input type="checkbox" id="eiActive" ${!p || p.is_active !== false ? 'checked' : ''}> Show on the catalogue and in the till</label>
+      <label class="check"><input type="checkbox" id="eiActive" ${!p || p.is_active !== false ? 'checked' : ''}> Show on the online catalogue <small class="muted">(the till always shows it)</small></label>
       <p class="muted small">Stock is counted in pieces (the main unit). "Pieces in it" lets a sale of 1 box take the right amount out of stock.</p>
       <div class="sheet-foot">${p ? '<button class="btn" type="button" id="eiStock">Stock…</button>' : ''}<button class="btn primary" type="button" id="eiOk">${p ? 'Save' : 'Add item'}</button></div>`, { wide: true });
     const g = id => b.querySelector(id), numOrNull = x => { const s = g(x).value.trim(); return s === '' ? null : P.num(s); };

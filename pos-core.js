@@ -206,7 +206,7 @@
     const [st, ca, pr, cat, cu] = await Promise.all([
       sb.from('mc_saas_pos_settings').select('*').eq('business_id', id).maybeSingle(),
       sb.from('mc_saas_pos_cashiers').select('id,name,role,is_active,perms').eq('business_id', id).order('name'),
-      MC.fetchAll(() => sb.from('mc_saas_products').select('id,name,category,image,barcode,sku,label1,price1,pieces1,label2,price2,pieces2,sale_price1,sale_price2,sale_ends_at,availability,sort_order,is_active,wholesale_price1,wholesale_price2').eq('business_id', id).eq('is_active', true).order('sort_order').order('name').order('id')),
+      MC.fetchAll(() => sb.from('mc_saas_products').select('id,name,category,image,barcode,sku,label1,price1,pieces1,label2,price2,pieces2,sale_price1,sale_price2,sale_ends_at,availability,sort_order,is_active,wholesale_price1,wholesale_price2').eq('business_id', id).order('sort_order').order('name').order('id')),
       sb.from('mc_saas_categories').select('name,sort_order').eq('business_id', id).order('sort_order'),
       MC.fetchAll(() => sb.from('mc_saas_pos_customers').select('*').eq('business_id', id).order('name'))
     ]);
