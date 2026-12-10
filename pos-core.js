@@ -8,8 +8,37 @@
     customers: [], cashiers: [], queue: [], online: navigator.onLine, device: { paper: '80', autoPrint: false }, hooks: {}
   };
   const LS = k => 'mcpos-' + (P.biz ? P.biz.id + '-' : '') + k;
-  P.save = (k, v) => { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch (_) { } };
-  P.load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(LS(k))); return v ?? d; } catch (_) { return d; } };
+  /* device storage: big lists (products, stock, customers, offline queue…) live in IndexedDB, which holds far more
+     than localStorage; small settings stay in localStorage. Everything is kept in memory too, so reads stay instant. */
+  const BIGK = new Set(['products', 'stock', 'customers', 'variants', 'cats', 'queue', 'shiftlog', 'recent']);
+  const mem = new Map(); let idb = null;
+  const idbOpen = () => new Promise(res => {
+    try {
+      const rq = indexedDB.open('raffi-pos', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => { idb = rq.result; const all = idb.transaction('kv').objectStore('kv'), cur = all.openCursor();
+        cur.onsuccess = () => { const c = cur.result; if (c) { mem.set(c.key, c.value); c.continue(); } else res(true); }; cur.onerror = () => res(true); };
+      rq.onerror = () => res(false); rq.onblocked = () => res(false);
+    } catch (_) { res(false); }
+  });
+  P.storeReady = idbOpen();
+  const idbPut = (key, v) => { if (!idb) return; try { idb.transaction('kv', 'readwrite').objectStore('kv').put(v, key); } catch (_) { } };
+  P.save = (k, v) => {
+    const key = LS(k);
+    if (BIGK.has(k) && idb) {
+      mem.set(key, v); idbPut(key, v);
+      if (k === 'queue') { try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) { } } else { try { localStorage.removeItem(key); } catch (_) { } }
+      return;
+    }
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (_) { mem.set(key, v); idbPut(key, v); }
+  };
+  P.load = (k, d) => {
+    const key = LS(k); let ls;
+    try { ls = JSON.parse(localStorage.getItem(key)); } catch (_) { ls = null; }
+    const m = mem.has(key) ? mem.get(key) : null;
+    if (k === 'queue') { const a = Array.isArray(m) ? m : [], b = Array.isArray(ls) ? ls : []; return a.length >= b.length ? (m ? a : (ls ?? d)) : b; }
+    return (m ?? ls) ?? d;
+  };
   P.uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 
   /* ---------------- money ---------------- */
@@ -97,6 +126,17 @@
   const RPC = { sale: 'mc_saas_pos_record_sale', ret: 'mc_saas_pos_record_return', pay: 'mc_saas_pos_customer_payment', entry: 'mc_saas_pos_cash_entry' };
   const ARG = { sale: 'p_sale', ret: 'p_return', pay: 'p_pay', entry: 'p_entry' };
   // send now; if the network is down keep it in the device queue (same client_uuid = never duplicated)
+  // any idempotent RPC can be queued: { rpc, args } — sent in order when the internet is back
+  P.submitRpc = async (rpc, args, offlineData) => {
+    try {
+      const r = await sb.rpc(rpc, args); if (r.error) throw r.error;
+      P.online = true; netUI(); return { ok: true, data: r.data };
+    } catch (e) {
+      if (!isNetErr(e)) throw e;
+      P.online = false; P.queue.push({ rpc, args, at: Date.now() }); P.save('queue', P.queue); netUI();
+      return { ok: true, offline: true, data: offlineData };
+    }
+  };
   P.submit = async (type, payload) => {
     try {
       const r = await sb.rpc(RPC[type], { p_business_id: P.biz.id, [ARG[type]]: payload });
@@ -105,8 +145,9 @@
       return { ok: true, data: r.data };
     } catch (e) {
       if (isNetErr(e)) {
+        if (type === 'sale' && !payload.offline_label) payload.offline_label = P.nextOfflineLabel();
         P.online = false; P.queue.push({ type, payload, at: Date.now() }); P.save('queue', P.queue); netUI();
-        return { ok: true, offline: true, data: { invoice_label: 'OFFLINE-' + payload.client_uuid.slice(0, 6).toUpperCase() } };
+        return { ok: true, offline: true, data: { invoice_label: payload.offline_label || ('OFFLINE-' + payload.client_uuid.slice(0, 6).toUpperCase()) } };
       }
       throw e;
     }
@@ -118,7 +159,7 @@
     try {
       for (const q of [...P.queue]) {
         try {
-          const r = await sb.rpc(RPC[q.type], { p_business_id: P.biz.id, [ARG[q.type]]: q.payload });
+          const r = q.rpc ? await sb.rpc(q.rpc, q.args) : await sb.rpc(RPC[q.type], { p_business_id: P.biz.id, [ARG[q.type]]: q.payload });
           if (r.error) throw r.error;
           P.queue = P.queue.filter(x => x !== q); P.online = true;
         } catch (e) {
@@ -127,10 +168,37 @@
         }
         P.save('queue', P.queue); netUI();
       }
-      if (!P.queue.length) { P.toast('✅ All offline sales are synced.'); P.refreshStock && P.refreshStock(); }
+      if (!P.queue.length) { P.toast('✅ Everything saved offline is now synced.'); P.refreshStock && P.refreshStock(); P.loadData && P.loadData().catch(() => { }); }
     } finally { syncing = false; netUI(); }
   };
   setInterval(() => { if (P.queue.length) P.sync(); }, 30000);
+
+  /* offline receipt number: a short code for this device + its own counter, e.g. K7Q2-0004 */
+  P.deviceCode = () => { let c = localStorage.getItem('mcpos-device-code'); if (!c) { c = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''); localStorage.setItem('mcpos-device-code', c); } return c; };
+  P.nextOfflineLabel = () => { const k = 'mcpos-device-no', n = Number(localStorage.getItem(k) || 0) + 1; localStorage.setItem(k, String(n)); return P.deviceCode() + '-' + String(n).padStart(4, '0'); };
+  /* everything that moves cash in a shift is also logged on the device, so the X/Z report works offline */
+  P.logShift = e => { if (!P.shift) return; const l = P.load('shiftlog', []).filter(x => x.shift_id === P.shift.id || Date.now() - (x.t || 0) < 864e5 * 3); l.push({ ...e, shift_id: P.shift.id, t: Date.now() }); P.save('shiftlog', l.slice(-3000)); };
+  P.localSummary = sh => {
+    const l = P.load('shiftlog', []).filter(x => x.shift_id === sh.id), n = v => Number(v) || 0, S = (k, f) => l.filter(f).reduce((a, x) => a + n(x[k]), 0);
+    const sale = x => x.kind === 'sale', ret = x => x.kind === 'return', pay = x => x.kind === 'pay', ent = x => x.kind === 'entry';
+    const z = { sales_count: l.filter(sale).length, sales_total: S('total', sale), returns_total: S('total', ret), discounts: S('discount', sale), tax: S('tax', sale),
+      card: S('paid_card', x => sale(x) || ret(x)), credit: S('credit_amount', x => sale(x) || ret(x)),
+      cash_usd: S('paid_usd', x => sale(x) || ret(x)) - S('change_usd', x => sale(x) || ret(x)), cash_lbp: S('paid_lbp', x => sale(x) || ret(x)) - S('change_lbp', x => sale(x) || ret(x)),
+      debt_payments_usd: S('paid_usd', pay), debt_payments_lbp: S('paid_lbp', pay), debt_payments_total: S('amount_usd', pay),
+      expenses: S('amount_usd', x => ent(x) && x.entry === 'expense'), income: S('amount_usd', x => ent(x) && x.entry === 'income'), cash_in: S('amount_usd', x => ent(x) && x.entry === 'cash_in'),
+      cash_out: S('amount_usd', x => ent(x) && x.entry === 'cash_out' && x.category !== 'Supplier payment'), supplier_payments: S('amount_usd', x => ent(x) && x.entry === 'cash_out' && x.category === 'Supplier payment'),
+      opening_usd: n(sh.opening_usd), opening_lbp: n(sh.opening_lbp), local: true };
+    const du = l.filter(x => ent(x) && x.from_drawer).reduce((a, x) => a + (['income', 'cash_in'].includes(x.entry) ? 1 : -1) * n(x.paid_usd), 0);
+    const dl = l.filter(x => ent(x) && x.from_drawer).reduce((a, x) => a + (['income', 'cash_in'].includes(x.entry) ? 1 : -1) * n(x.paid_lbp), 0);
+    z.expected_usd = P.r2(z.opening_usd + z.cash_usd + z.debt_payments_usd + du); z.expected_lbp = Math.round(z.opening_lbp + z.cash_lbp + z.debt_payments_lbp + dl);
+    return z;
+  };
+  /* stock on screen goes down as soon as something is sold (it is corrected from the server when online) */
+  P.localStock = (lines, sign) => {
+    let changed = false;
+    lines.forEach(l => { if (!l.product_id || !P.stock.has(l.product_id)) return; const pr = P.products.find(x => x.id === l.product_id) || {}; const f = Number(String(l.unit_index) === '2' ? pr.pieces2 : pr.pieces1) || 1; P.stock.set(l.product_id, Number(P.stock.get(l.product_id)) + sign * Number(l.qty) * f); changed = true; });
+    if (changed) { P.save('stock', [...P.stock]); P.hooks.renderGrid && P.hooks.renderGrid(); }
+  };
 
   /* ---------------- data ---------------- */
   P.loadData = async () => {
@@ -138,7 +206,7 @@
     const [st, ca, pr, cat, cu] = await Promise.all([
       sb.from('mc_saas_pos_settings').select('*').eq('business_id', id).maybeSingle(),
       sb.from('mc_saas_pos_cashiers').select('id,name,role,is_active,perms').eq('business_id', id).order('name'),
-      MC.fetchAll(() => sb.from('mc_saas_products').select('id,name,category,image,barcode,sku,label1,price1,label2,price2,sale_price1,sale_price2,sale_ends_at,availability,sort_order,is_active,wholesale_price1,wholesale_price2').eq('business_id', id).eq('is_active', true).order('sort_order').order('name').order('id')),
+      MC.fetchAll(() => sb.from('mc_saas_products').select('id,name,category,image,barcode,sku,label1,price1,pieces1,label2,price2,pieces2,sale_price1,sale_price2,sale_ends_at,availability,sort_order,is_active,wholesale_price1,wholesale_price2').eq('business_id', id).eq('is_active', true).order('sort_order').order('name').order('id')),
       sb.from('mc_saas_categories').select('name,sort_order').eq('business_id', id).order('sort_order'),
       MC.fetchAll(() => sb.from('mc_saas_pos_customers').select('*').eq('business_id', id).order('name'))
     ]);
@@ -273,13 +341,16 @@
       const r = await q; if (r.error) throw r.error;
       P.shift = r.data?.[0] || null;
     } catch (e) { if (isNetErr(e)) P.shift = P.load('shift', null); else return P.err(e); }
+    if (!P.shift) { const loc = P.load('shift', null); if (loc && loc.offline && P.queue.some(q => q.rpc === 'mc_saas_pos_open_shift' && q.args.p_client_id === loc.id) && (loc.cashier_id || null) === (P.cashier ? P.cashier.id : null)) P.shift = loc; }
     if (P.shift) { P.save('shift', P.shift); enterApp(); } else { $('osUsd').value = 0; $('osLbp').value = 0; P.drawRate(); show('vShift'); }
   }
   $('osGo').onclick = async () => {
     try {
-      const r = await sb.rpc('mc_saas_pos_open_shift', { p_business_id: P.biz.id, p_cashier_id: P.cashier ? P.cashier.id : null, p_opening_usd: P.num($('osUsd').value), p_opening_lbp: P.num($('osLbp').value) });
-      if (r.error) throw r.error;
-      P.shift = r.data; P.save('shift', P.shift); enterApp();
+      const id = P.uuid(), at = new Date().toISOString(), args = { p_business_id: P.biz.id, p_cashier_id: P.cashier ? P.cashier.id : null, p_opening_usd: P.num($('osUsd').value), p_opening_lbp: P.num($('osLbp').value), p_client_id: id, p_opened_at: at };
+      const local = { id, business_id: P.biz.id, cashier_id: args.p_cashier_id, cashier_name: P.cashier ? P.cashier.name : 'Owner', status: 'open', opened_at: at, opening_usd: args.p_opening_usd, opening_lbp: args.p_opening_lbp, offline: true };
+      const r = await P.submitRpc('mc_saas_pos_open_shift', args, local);
+      P.shift = r.offline ? local : r.data; P.save('shift', P.shift); enterApp();
+      if (r.offline) P.toast('📴 Shift opened on this device. It will sync when the internet is back.');
     } catch (e) { P.err(e); }
   };
   P.afterCashier = afterCashier;
@@ -290,7 +361,7 @@
     $('topLogo').innerHTML = P.biz.logo_url ? `<img src="${esc(P.biz.logo_url)}" alt="">` : esc(P.biz.company_name[0]);
     P.drawRate();
     P.device = P.load('device', { paper: '80', autoPrint: false });
-    netUI();
+    netUI(); readyBadge();
     (P.hooks.enter || []).forEach(f => { try { f(); } catch (e) { console.error(e); } });
     P.tab('sell');
     P.sync();
@@ -304,6 +375,26 @@
     root.querySelectorAll && root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e => ['placeholder', 'title', 'aria-label'].forEach(a => { const v = e.getAttribute(a); if (v && /\b(USD|LBP)\b/.test(v)) e.setAttribute(a, swap(v)); }));
   };
   new MutationObserver(ms => { if (!P.biz) return; ms.forEach(m => m.addedNodes.forEach(x => { if (x.nodeType === 1) P.relabel(x); else if (x.nodeType === 3 && x.parentNode) P.relabel(x.parentNode); })); }).observe(document.body, { childList: true, subtree: true });
+  /* ---------------- install as an app + "ready offline" ---------------- */
+  // the install guide (install-guide.js) holds the browser's install popup and the iPhone steps
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function installBtn() {
+    let b = $('installPos');
+    if (!b) { b = document.createElement('button'); b.id = 'installPos'; b.type = 'button'; b.className = 'chip'; b.textContent = '📲 Install POS app'; const q = $('queueState'); q && q.insertAdjacentElement('afterend', b);
+      b.onclick = () => { if (window.MCInstall) { if (MCInstall.canPrompt) MCInstall.install(); else MCInstall.open(); } }; }
+    b.hidden = standalone() || !window.MCInstall;
+  }
+  window.addEventListener('appinstalled', () => installBtn());
+  async function readyBadge() {
+    installBtn();
+    let ok = !!(P.products && P.products.length && P.settings);
+    try { ok = ok && !!(await caches.match('./pos.html', { ignoreSearch: true })) && !!navigator.serviceWorker && !!navigator.serviceWorker.controller; } catch (_) { ok = false; }
+    let b = $('readyOff');
+    if (!b) { b = document.createElement('span'); b.id = 'readyOff'; b.className = 'chip'; const n = $('netState'); n && n.insertAdjacentElement('afterend', b); }
+    b.textContent = ok ? '✅ Ready offline' : '⏳ Preparing offline…'; b.title = ok ? 'This device has everything it needs to sell without internet.' : 'Keep the POS open with internet for a minute.';
+    if (!ok) setTimeout(readyBadge, 8000);
+  }
+  P.readyBadge = readyBadge;
   P.enterHooks = f => { (P.hooks.enter = P.hooks.enter || []).push(f); };
 
   P.drawRate = () => { const b = $('topRate'); if (!b) return; b.hidden = !P.hasC2(); b.innerHTML = `1${P.sym(P.c1()) ? P.sym(P.c1()) : ' ' + P.c1()} = <b id="rateVal">${P.rate().toLocaleString('en-US')}</b> ${P.c2()}`; document.body.classList.toggle('no-c2', !P.hasC2()); P.relabel && P.relabel(document.body); };
@@ -320,7 +411,14 @@
   /* ---------------- start ---------------- */
   async function start() {
     let session = null;
-    try { session = (await sb.auth.getSession()).data.session; } catch (_) { }
+    await P.storeReady;
+    let authErr = null;
+    try { const r = await sb.auth.getSession(); session = r.data.session; authErr = r.error; } catch (e) { authErr = e; }
+    if (!session && (!navigator.onLine || (authErr && /fetch|network|retryable|timeout|load failed/i.test((authErr.name || '') + ' ' + (authErr.message || ''))))) {
+      // no internet to renew the sign-in: open with the account already saved on this device (the cashier PIN is still asked)
+      try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)); const raw = k && JSON.parse(localStorage.getItem(k)); const s0 = raw && (raw.currentSession || raw);
+        if (s0 && s0.user && s0.refresh_token && localStorage.getItem('mcpos-last-biz')) { session = s0; P.offlineStart = true; } } catch (_) { }
+    }
     if (!session) { show('vLogin'); return; }
     P.user = session.user;
     try {
@@ -342,9 +440,10 @@
       const last = localStorage.getItem('mcpos-last-biz');
       P.biz = last ? (() => { try { return JSON.parse(localStorage.getItem('mcpos-' + last + '-biz')); } catch (_) { return null; } })() : null;
       if (!P.biz || !P.loadCached()) { show('vLogin'); $('lMsg').textContent = 'No internet. Connect once to download your products.'; return; }
+      if (P.offlineStart) setTimeout(() => P.toast('📴 No internet — working offline. Everything is saved on this device.'), 600);
       P.online = false;
     }
-    P.queue = P.load('queue', []);
+    P.queue = P.load('queue', []); P.recent = P.load('recent', []);
     $('pinBiz').textContent = P.biz.company_name;
     $('pinLogo').innerHTML = P.biz.logo_url ? `<img src="${esc(P.biz.logo_url)}" alt="">` : esc(P.biz.company_name[0]);
     const saved = P.load('cashier', null);

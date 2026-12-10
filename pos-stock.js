@@ -418,8 +418,8 @@
     g('#spAll').onclick = () => { g('#spUsd').value = P.r2(Math.max(0, s.balance)); calc(); };
     g('#spOk').onclick = async () => {
       try {
-        const r = await sb.rpc('mc_saas_supplier_payment', { p_business_id: P.biz.id, p_pay: { client_uuid: P.uuid(), supplier_id: s.id, paid_usd: P.num(g('#spUsd').value), paid_lbp: P.num(g('#spLbp').value), rate: P.rate(), method: g('#spMethod').value, from_drawer: g('#spDrawer').checked, note: g('#spNote').value.trim(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null } });
-        if (r.error) throw r.error;
+        const r = await P.submitRpc('mc_saas_supplier_payment', { p_business_id: P.biz.id, p_pay: { client_uuid: P.uuid(), supplier_id: s.id, paid_usd: P.num(g('#spUsd').value), paid_lbp: P.num(g('#spLbp').value), rate: P.rate(), method: g('#spMethod').value, from_drawer: g('#spDrawer').checked, note: g('#spNote').value.trim(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null } }, { offline: true });
+        if (r.offline) { const pu = P.num(g('#spUsd').value), pl = P.num(g('#spLbp').value); if (g('#spDrawer').checked) P.logShift({ kind: 'entry', entry: 'cash_out', category: 'Supplier payment', from_drawer: true, paid_usd: pu, paid_lbp: pl, amount_usd: P.r2(pu + pl / P.rate()) }); P.close(); return P.toast('📴 Payment saved on this device. It syncs when the internet is back.'); }
         P.close(); await loadPurchases(); P.toast(`✅ Paid ${P.fmt(r.data.amount)} to ${s.name}. Still owed ${P.fmt(r.data.balance)}.`);
       } catch (e) { P.err(e); }
     };
@@ -499,12 +499,14 @@
       const btn = g('#npOk'); btn.disabled = true;
       try {
         const method = g('#npMethod').value;
-        const r = await sb.rpc('mc_saas_record_purchase', { p_business_id: P.biz.id, p_purchase: {
+        const r = await P.submitRpc('mc_saas_record_purchase', { p_business_id: P.biz.id, p_purchase: {
           client_uuid: P.uuid(), supplier_id: supId, ref_no: g('#npRef').value.trim(), purchase_date: g('#npDate').value, discount: t.disc,
           items: lines.map(l => ({ product_id: l.p.id, unit: l.u, qty: P.num(l.qty), unit_cost: P.num(l.cost) })),
           paid_usd: P.num(g('#npPaidUsd').value), paid_lbp: P.num(g('#npPaidLbp').value), rate: P.rate(), method, from_drawer: method === 'cash',
-          update_cost: g('#npCost').checked, note: g('#npNote').value.trim(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null } });
-        if (r.error) throw r.error;
+          update_cost: g('#npCost').checked, note: g('#npNote').value.trim(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null } }, { offline: true });
+        if (r.offline) {
+          P.close(); return P.toast(`📴 Purchase saved on this device (${lines.length} item(s)). Stock and supplier balance update when the internet is back.`);
+        }
         P.close(); loaded = false; await loadItems(true); await loadPurchases(); P.refreshStock && P.refreshStock();
         P.toast(`✅ Purchase P-${String(r.data.purchase_no).padStart(5, '0')} saved: ${lines.length} item(s) added to stock.${r.data.owed > 0 ? ' You owe ' + P.fmt(r.data.owed) + '.' : ''}`);
       } catch (e) { btn.disabled = false; P.err(e); }

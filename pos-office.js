@@ -18,7 +18,7 @@
   }
   function drawSales() {
     const q = $('salesSearch').value.trim().toLowerCase();
-    const pend = P.queue.filter(x => x.type === 'sale').map(x => ({ ...x.payload, invoice_label: 'OFFLINE-' + x.payload.client_uuid.slice(0, 6).toUpperCase(), pending: true, error: x.error, total: (x.payload.items || []).reduce((s, i) => s + i.qty * i.price - (i.discount || 0), 0) - (x.payload.discount || 0) }));
+    const pend = P.queue.filter(x => x.type === 'sale').map(x => ({ ...x.payload, invoice_label: x.payload.offline_label || ('OFFLINE-' + x.payload.client_uuid.slice(0, 6).toUpperCase()), pending: true, error: x.error, total: (x.payload.items || []).reduce((s, i) => s + i.qty * i.price - (i.discount || 0), 0) - (x.payload.discount || 0) }));
     const list = [...pend, ...sales].filter(s => !q || [s.invoice_label, s.customer_name, s.cashier_name, ...(s.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q));
     const g = 'grid-template-columns:130px 1fr 1fr 110px 90px 110px';
     $('salesList').innerHTML = `<div class="tr th" style="${g}"><span>Invoice</span><span>Customer</span><span>Cashier · time</span><span>Payment</span><span>Status</span><span class="r">Total</span></div>` +
@@ -60,10 +60,22 @@
       if (!items.length) return P.toast('Choose at least one item.', true);
       try {
         const payload = { client_uuid: P.uuid(), sale_id: s.id, shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null, items, rate: P.rate(), refund_method: b.querySelector('#rtMethod').value, restock: b.querySelector('#rtRestock').checked, reason: b.querySelector('#rtReason').value.trim(), manager_pin: b.querySelector('#rtPin')?.value || '' };
-        const r = await sb.rpc('mc_saas_pos_record_return', { p_business_id: P.biz.id, p_return: payload });
-        if (r.error) throw r.error;
+        let r = await P.submit('ret', payload);
+        if (r.offline) {
+          if (needPin) { P.queue = P.queue.filter(x => x.payload !== payload); P.save('queue', P.queue); P.netUI(); throw Error('A return that needs a manager PIN needs the internet.'); }
+          // estimate the refund on the device; the server recalculates it when it syncs
+          const sub = (s.items || []).reduce((a, i) => a + Number(i.line_total ?? (i.qty * i.price - (i.discount || 0))), 0) || 1, ratio = Number(s.total) / sub;
+          const usd = P.r2(items.reduce((a, x) => { const i = s.items[x.line]; return a + Number(i.line_total ?? (i.qty * i.price - (i.discount || 0))) / Number(i.qty) * x.qty; }, 0) * ratio);
+          r = { data: { invoice_label: 'RETURN (offline)', refund_usd: usd, refund_lbp: payload.refund_method === 'cash_lbp' ? P.toLbp(usd) : 0 } };
+          P.localStock(items.map(x => ({ ...s.items[x.line], qty: x.qty })).filter(() => payload.restock), 1);
+          P.logShift({ kind: 'return', total: usd, paid_usd: payload.refund_method === 'cash_usd' ? -usd : 0, paid_lbp: payload.refund_method === 'cash_lbp' ? -r.data.refund_lbp : 0, paid_card: payload.refund_method === 'card' ? -usd : 0, credit_amount: payload.refund_method === 'credit' ? -usd : 0 });
+          P.close(); P.toast(`📴 Return saved on this device: refund about ${r.data.refund_lbp ? P.fmtL(r.data.refund_lbp) : P.fmt(usd)}. It syncs when the internet is back.`);
+          if (payload.refund_method === 'credit') { const c = P.customers.find(x => x.id === s.customer_id); if (c) c.balance = P.r2(c.balance - usd); }
+          return;
+        }
         P.close();
-        const d = r.data; P.toast(`✅ Return ${d.invoice_label}: refund ${d.refund_lbp ? P.fmtL(d.refund_lbp) : P.fmt(d.refund_usd)}`);
+        const d = r.data;
+        P.logShift({ kind: 'return', total: d.refund_usd, paid_usd: payload.refund_method === 'cash_usd' ? -d.refund_usd : 0, paid_lbp: payload.refund_method === 'cash_lbp' ? -(d.refund_lbp || 0) : 0, paid_card: payload.refund_method === 'card' ? -d.refund_usd : 0, credit_amount: payload.refund_method === 'credit' ? -d.refund_usd : 0 }); P.toast(`✅ Return ${d.invoice_label}: refund ${d.refund_lbp ? P.fmtL(d.refund_lbp) : P.fmt(d.refund_usd)}`);
         if (payload.refund_method === 'credit') { const c = P.customers.find(x => x.id === s.customer_id); if (c) c.balance = P.r2(c.balance - d.refund_usd); }
         loadSales(); P.refreshStock();
         const rr = await sb.from('mc_saas_pos_sales').select('*').eq('id', d.id).single();
@@ -153,6 +165,7 @@
       if (amt <= 0) return P.toast('Enter the amount received.', true);
       try {
         const r = await P.submit('pay', payload);
+        P.logShift && P.logShift({ kind: 'pay', paid_usd: payload.paid_usd, paid_lbp: payload.paid_lbp, amount_usd: amt });
         c.balance = P.r2(c.balance - amt); P.save('customers', P.customers); P.close(); drawCustomers();
         P.toast(`✅ Payment ${P.fmt(amt)} saved${r.offline ? ' on this device' : ''}. New balance ${P.fmt(c.balance)}.`);
         if (await P.confirm('Print a receipt?', 'Print a payment receipt for ' + esc(c.name) + '?', 'Print')) P.printHtml(paymentReceipt(c, payload, amt));
@@ -191,7 +204,7 @@
   $('ceSave').onclick = async () => {
     const payload = { client_uuid: P.uuid(), kind: ceKind, category: $('ceCat').value.trim() || CATS[ceKind][0], paid_usd: P.num($('ceUsd').value), paid_lbp: P.num($('ceLbp').value), rate: P.rate(), from_drawer: $('ceDrawer').checked, entry_date: $('ceDate').value || P.today(), shift_id: P.shift?.id || null, cashier_id: P.cashier ? P.cashier.id : null, note: $('ceNote').value.trim() };
     if (payload.paid_usd + payload.paid_lbp <= 0) return P.toast('Enter an amount.', true);
-    try { const r = await P.submit('entry', payload); ['ceUsd', 'ceLbp', 'ceNote'].forEach(id => $(id).value = ''); P.toast(r.offline ? 'Saved on this device.' : '✅ Saved.'); loadCash(); } catch (e) { P.err(e); }
+    try { const r = await P.submit('entry', payload); P.logShift && P.logShift({ kind: 'entry', entry: payload.kind, category: payload.category, from_drawer: payload.from_drawer, paid_usd: payload.paid_usd, paid_lbp: payload.paid_lbp, amount_usd: P.r2(payload.paid_usd + payload.paid_lbp / payload.rate) }); ['ceUsd', 'ceLbp', 'ceNote'].forEach(id => $(id).value = ''); P.toast(r.offline ? 'Saved on this device.' : '✅ Saved.'); loadCash(); } catch (e) { P.err(e); }
   };
   async function loadCash() {
     if (!$('cashFrom').value) { const d = new Date(); $('cashFrom').value = new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA'); $('cashTo').value = P.today(); }
@@ -222,23 +235,27 @@
   async function loadShift() {
     if (!P.shift) { $('shiftBox').innerHTML = '<p class="muted">No open shift.</p>'; return; }
     try {
-      const r = await sb.rpc('mc_saas_pos_shift_summary', { p_shift_id: P.shift.id }); if (r.error) throw r.error;
-      const z = r.data;
-      $('shiftBox').innerHTML = `<div class="card"><h3>Current shift</h3>${zHtml(z, P.shift)}
+      let z;
+      const pendingShift = P.queue.some(q => q.rpc === 'mc_saas_pos_open_shift' && q.args.p_client_id === P.shift.id);
+      try { if (pendingShift) throw Error('offline'); const r = await sb.rpc('mc_saas_pos_shift_summary', { p_shift_id: P.shift.id }); if (r.error) throw r.error; z = r.data; }
+      catch (e) { if (!pendingShift && !P.isNetErr(e)) throw e; z = P.localSummary(P.shift); }
+      $('shiftBox').innerHTML = `<div class="card"><h3>Current shift</h3>${z.local ? '<p class="pill warn">📴 Offline — figures from this device. The final Z report is calculated again when it syncs.</p>' : ''}${zHtml(z, P.shift)}
         <div class="row2" style="max-width:520px"><div><label for="zUsd">Counted cash USD</label><input id="zUsd" type="number" min="0" step="0.01" inputmode="decimal"></div><div><label for="zLbp">Counted cash LBP</label><input id="zLbp" type="number" min="0" step="1000" inputmode="numeric"></div></div>
         <label for="zNote">Note</label><input id="zNote" style="max-width:520px"><div class="sheet-foot" style="justify-content:flex-start"><button class="btn" type="button" id="zPrintX">🖨️ Print X report</button><button class="btn danger" type="button" id="zClose">Close shift (Z report)</button></div></div>`;
       $('zPrintX').onclick = () => printZ(z, P.shift, 'X REPORT');
       $('zClose').onclick = async () => {
         if (!await P.confirm('Close the shift?', 'Count the drawer first. After closing, a new shift is needed to sell.', 'Close shift')) return;
         try {
-          const c = await sb.rpc('mc_saas_pos_close_shift', { p_shift_id: P.shift.id, p_counted_usd: P.num($('zUsd').value), p_counted_lbp: P.num($('zLbp').value), p_note: $('zNote').value });
-          if (c.error) throw c.error;
-          const closed = { ...P.shift, closed_at: new Date().toISOString() };
-          printZ(c.data, closed, 'Z REPORT');
+          const cu = P.num($('zUsd').value), cl = P.num($('zLbp').value), at = new Date().toISOString();
+          const est = { ...z, counted_usd: cu, counted_lbp: cl, difference_usd: P.r2(cu - z.expected_usd), difference_lbp: cl - z.expected_lbp };
+          const c = await P.submitRpc('mc_saas_pos_close_shift', { p_shift_id: P.shift.id, p_counted_usd: cu, p_counted_lbp: cl, p_note: $('zNote').value, p_closed_at: at }, est);
+          const closed = { ...P.shift, closed_at: at };
+          printZ(c.data, closed, c.offline ? 'Z REPORT (offline)' : 'Z REPORT');
+          if (c.offline) P.toast('📴 Shift closed on this device. The Z report syncs when the internet is back.');
           P.shift = null; P.save('shift', null); P.toast('✅ Shift closed.'); P.afterCashier();
         } catch (e) { P.err(e); }
       };
-    } catch (e) { $('shiftBox').innerHTML = '<p class="muted">The shift report needs the internet.</p>'; }
+    } catch (e) { $('shiftBox').innerHTML = '<p class="muted">Could not load the shift report: ' + esc(e.message || e) + '</p>'; }
     try {
       const r = await sb.from('mc_saas_pos_shifts').select('*').eq('business_id', P.biz.id).eq('status', 'closed').order('closed_at', { ascending: false }).limit(30);
       const g = 'grid-template-columns:1fr 1fr 1fr 1fr 120px';

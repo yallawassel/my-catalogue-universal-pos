@@ -236,8 +236,9 @@
     };
   };
   P.createCustomer = async data => {
-    const r = await P.sb.from('mc_saas_pos_customers').insert({ business_id: P.biz.id, ...data }).select('*').single();
-    if (r.error) throw r.error;
+    const local = { id: P.uuid(), business_id: P.biz.id, balance: 0, credit_limit: null, price_list: 'retail', email: '', address: '', note: '', ...data };
+    const r = await P.submitRpc('mc_saas_pos_add_customer', { p_business_id: P.biz.id, p_customer: local }, local);
+    if (r.offline) P.toast('📴 Customer saved on this device. It will sync when the internet is back.');
     P.customers.push(r.data); P.customers.sort((a, b) => a.name.localeCompare(b.name)); P.save('customers', P.customers);
     return r.data;
   };
@@ -334,6 +335,9 @@
     resetCart(); $('cart').classList.remove('open');
     if (P.device.autoPrint) P.printSale(sale);
     done(sale, res.offline);
+    P.logShift && P.logShift({ kind: 'sale', total: t.total, discount: t.disc, tax: t.tax, paid_card: pay.pc, credit_amount: pay.pd, paid_usd: pay.pu, paid_lbp: pay.pl, change_usd: pay.chg.usd, change_lbp: pay.chg.lbp });
+    P.localStock && P.localStock(payload.items, -1);
+    P.save && P.save('recent', P.recent);
     P.refreshStock && !res.offline && setTimeout(P.refreshStock, 800);
   }
   function done(s, offline) {
