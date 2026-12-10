@@ -171,6 +171,7 @@ Deno.serve(async (req) => {
   const newStock = new Map<string, number>(); // pos id / barcode of a new product -> stock to set right after it is created
   let maxSort = (products || []).reduce((m, p) => Math.max(m, Number(p.sort_order) || 0), 0);
 
+  const seen = new Set<string>(); // products the POS sent in this run
   items.forEach((raw, i) => {
     const barcode = str(raw.barcode, 80), posId = str(raw.pos_product_id, 80), sku = str(raw.sku, 80);
     const name = str(raw.name, 200);
@@ -184,12 +185,15 @@ Deno.serve(async (req) => {
     const unitSet = mode === "full" && !!u1 && raw.unit_only !== true;
     if (!barcode && !posId && !sku) { out.push({ i, action: "skip", reason: "No barcode, POS ID or SKU", name }); return; }
 
-    // 1. unit barcode (multi-barcode products, e.g. POS packaging units)
+    // 0. POS product ID first: it is the POS's own exact id. After products are merged in the POS, the kept product
+    //    may carry the barcode of the removed one — matching by barcode first would update the dead copy instead.
     let product: P | undefined; let unit: (typeof units)[number] | undefined; let match = "";
+    if (posId) { const a = byPosId.get(posId) || []; if (a.length === 1) { product = a[0]; match = "POS ID"; } }
+    // 1. unit barcode (multi-barcode products, e.g. POS packaging units)
     if (barcode) {
-      const ub = unitByBarcode.get(key(barcode)) || [];
-      if (ub.length > 1) { out.push({ i, action: "skip", reason: "Duplicate unit barcode in catalogue", name }); return; }
-      if (ub.length === 1) { unit = ub[0]; product = productById.get(unit.product_id); match = unit.is_base_unit ? "Barcode" : "Unit barcode"; }
+      const ub = (unitByBarcode.get(key(barcode)) || []).filter((x) => !product || x.product_id === product.id);
+      if (ub.length > 1 && !product) { out.push({ i, action: "skip", reason: "Duplicate unit barcode in catalogue", name }); return; }
+      if (ub.length === 1) { unit = ub[0]; if (!product) { product = productById.get(unit.product_id); match = unit.is_base_unit ? "Barcode" : "Unit barcode"; } }
     }
     const pick = (m: Map<string, P[]>, k2: string, label: string) => {
       if (product || !k2) return true; const a = m.get(k2) || [];
@@ -201,6 +205,7 @@ Deno.serve(async (req) => {
     if (!pick(bySku, key(sku), "SKU")) return;
 
     if (product) {
+      seen.add(product.id);
       const prev = updates.get(product.id);
       const payload: Record<string, unknown> = prev ? prev.payload : {};
       const old: Record<string, unknown> = prev ? prev.old : {};
@@ -353,6 +358,15 @@ Deno.serve(async (req) => {
     if (error) errors.push(`Stock row ${op.i + 1}: ${error.message}`); else stockDone++;
   }
   for (let s = 0; s < changeLog.length; s += 500) await admin.from("mc_saas_sync_changes").insert(changeLog.slice(s, s + 500));
+  // remember which products the POS still has (used to list products deleted or merged in the POS)
+  if (mode === "full") {
+    for (const c of created) if (c && c.id) seen.add(c.id);
+    const ids = [...seen];
+    for (let s = 0; s < ids.length; s += 400) {
+      const { error } = await admin.from("mc_saas_products").update({ pos_seen_at: now }).eq("business_id", biz.id).in("id", ids.slice(s, s + 400));
+      if (error) { errors.push(`Seen stamp: ${error.message}`); break; }
+    }
+  }
 
   const final = { ...summary, dry_run: false, updated, added, stock_updates: stockDone, errors: errors.length, at: now };
   if (jobId) await admin.from("mc_saas_sync_jobs").update({
