@@ -156,10 +156,38 @@
 
   /* ---------- Catering & events: event hero with "plan my event", how-it-works steps,
      wide menu/package tiles, package cards priced per person with a quick +10 guests ---------- */
+
+  /* ---------- Catering & events showcase: cover slides, intro, services, gallery ---------- */
+  function showcase(ctx, sc, wa, steps) {
+    const b = ctx.biz, e = ctx.esc, cats = new Set(ctx.products.map(p => p.category || 'Products'));
+    const slides = (sc.slides || []).filter(x => x && x.image).slice(0, 6);
+    const hero = slides.length ? slides : [{ image: heroImage(ctx), title: b.company_name, text: b.description }];
+    const go = (cat, label) => cat && cats.has(cat) ? `<button type="button" class="L-evx-more" data-category="${e(cat)}"><i></i>${label}</button>`
+      : wa ? `<a class="L-evx-more" href="${e(wa)}" target="_blank" rel="noopener"><i></i>${label}</a>` : '';
+    const intro = sc.intro || {};
+    return `<section class="L-evx">
+      <div class="L-evx-slides" data-evx>${hero.map((x, i) => `<div class="L-evx-slide${i ? '' : ' on'}">${x.image ? `<img src="${e(x.image)}" alt="" ${i ? 'loading="lazy"' : ''}>` : ''}<div class="L-evx-cap">
+        <span class="L-evx-eyebrow">${e(x.tagline || intro.eyebrow || 'Catering & events')}</span><h2>${e(x.title || b.company_name)}</h2>${x.text ? `<p>${e(x.text)}</p>` : ''}
+        <div class="L-evx-ctas"><a href="#categoryGrid" class="L-evx-btn">View our menus</a>${wa ? `<a class="L-evx-ghost" href="${e(wa)}" target="_blank" rel="noopener">${IC.chat} Plan my event</a>` : ''}</div></div></div>`).join('')}
+        ${hero.length > 1 ? `<div class="L-evx-dots">${hero.map((_, i) => `<b class="${i ? '' : 'on'}" data-evx-go="${i}"></b>`).join('')}</div>` : ''}</div>
+      ${intro.title || intro.text ? `<div class="L-evx-intro">${intro.eyebrow ? `<span class="L-evx-eyebrow">${e(intro.eyebrow)}</span>` : ''}${intro.title ? `<h2>${e(intro.title)}</h2>` : ''}<i></i>${intro.text ? `<p>${e(intro.text)}</p>` : ''}</div>` : ''}
+      ${(sc.services || []).length ? `<div class="L-evx-svcs">${sc.services.slice(0, 8).map(x => `<article class="L-evx-svc">${x.image ? `<div class="L-evx-svc-img"><img src="${e(x.image)}" alt="${e(x.title || '')}" loading="lazy"></div>` : ''}<div class="L-evx-svc-t"><h3>${e(x.title || '')}</h3>${x.text ? `<p>${e(x.text)}</p>` : ''}${go(x.category, x.category && cats.has(x.category) ? 'View the menu' : 'Ask us')}</div></article>`).join('')}</div>` : ''}
+      ${(sc.gallery || []).length ? `<div class="L-evx-galh"><span class="L-evx-eyebrow">Gallery</span><h2>${e(sc.gallery_title || 'Our events')}</h2><i></i></div><div class="L-evx-gal">${sc.gallery.slice(0, 24).map(u => `<a href="${e(u)}" target="_blank" rel="noopener"><img src="${e(u)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
+      <ol class="L-ev-steps">${steps.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol></section>`;
+  }
+  /* slides rotate every 5 s; dots switch */
+  if (!window.__mcEvx) {
+    window.__mcEvx = true;
+    const show = (box, i) => { const s = box.querySelectorAll('.L-evx-slide'), d = box.querySelectorAll('[data-evx-go]'); if (!s.length) return; i = (i + s.length) % s.length; s.forEach((x, k) => x.classList.toggle('on', k === i)); d.forEach((x, k) => x.classList.toggle('on', k === i)); box.dataset.i = i; };
+    setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-evx]').forEach(box => { if (box.querySelectorAll('.L-evx-slide').length > 1) show(box, (+box.dataset.i || 0) + 1); }); }, 5000);
+    document.addEventListener('click', ev => { const g = ev.target.closest('[data-evx-go]'); if (g) show(g.closest('[data-evx]'), +g.dataset.evxGo); });
+  }
   L.events = {
     hero: ctx => {
       const h = heroImage(ctx), b = ctx.biz, s = b.preorder_settings || {}, wa = waLink(ctx, 'Hello ' + (b.company_name || '') + ', I would like to plan an event.');
       const steps = [['1', 'Choose a menu or package'], ['2', s.enabled ? 'Pick the date of your event' : 'Tell us your date and guests'], ['3', s.enabled && s.deposit_on ? 'Confirm with a deposit' : 'We confirm on WhatsApp']];
+      const sc = b.showcase || {};
+      if ((sc.slides || []).some(x => x && x.image) || (sc.services || []).length || (sc.gallery || []).length) return showcase(ctx, sc, wa, steps);
       return `<div class="L-ev-hero">${h ? `<img src="${ctx.esc(h)}" alt="" aria-hidden="true">` : ''}<div class="L-in"><span class="L-eyebrow">Catering &amp; events</span><h2>${ctx.esc(b.company_name)}</h2>${b.description ? `<p>${ctx.esc(b.description)}</p>` : ''}
         <div class="L-ev-cta"><a href="#categoryGrid" class="L-btn">See our menus ${IC.arrow}</a>${wa ? `<a class="L-btn L-ghost" href="${ctx.esc(wa)}" target="_blank" rel="noopener">${IC.chat} Plan my event</a>` : ''}</div></div></div>
         <ol class="L-ev-steps">${steps.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>`;

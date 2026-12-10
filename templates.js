@@ -51,14 +51,31 @@
     Object.entries(p).forEach(([k, v]) => body.style.setProperty(k, v));
     if (headIsPage) { body.style.setProperty('--t-head-bg', bg); body.style.setProperty('--t-head-ink', p['--t-ink']); }
   }
-  function apply(key, color, doc, bg) {
+  const ink = h => lum(h) > .42 ? '#14110f' : '#ffffff';
+  const cssHex = v => { v = String(v || '').trim().toLowerCase(); if (/^#[0-9a-f]{6}$/.test(v)) return v; if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v.slice(1).split('').map(c => c + c).join(''); const m = v.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? hex([+m[1], +m[2], +m[3]]) : ''; };
+  /* readable text on the brand colour, on a plain header, and an optional button colour */
+  function applyInk(doc, btn) {
+    const body = doc.body, root = doc.documentElement;
+    const brand = cssHex(doc.defaultView.getComputedStyle(root).getPropertyValue('--brand')) || '#173f35';
+    body.style.setProperty('--t-accent-ink', ink(brand));
+    body.style.removeProperty('--t-head-ink-auto');
+    const head = cssHex(doc.defaultView.getComputedStyle(body).getPropertyValue('--t-head-bg'));
+    if (head && (head === brand || body.classList.contains('mc-bg'))) body.style.setProperty('--t-head-ink-auto', ink(head));
+    body.classList.toggle('mc-btn', !!(btn && /^#[0-9a-f]{6}$/i.test(btn)));
+    if (btn && /^#[0-9a-f]{6}$/i.test(btn)) { body.style.setProperty('--t-btn', btn); body.style.setProperty('--t-btn-ink', ink(btn.toLowerCase())); }
+    else { body.style.removeProperty('--t-btn'); body.style.removeProperty('--t-btn-ink'); }
+  }
+  function apply(key, color, doc, bg, btn) {
     doc = doc || document;
     const t = get(key), body = doc.body;
     keys.forEach(k => body.classList.remove('template-' + k));
     body.classList.add('template-' + t.key);
     body.classList.toggle('tpl-pack', pack.has(t.key));
     if (color && /^#[0-9a-f]{6}$/i.test(color)) doc.documentElement.style.setProperty('--brand', color);
+    body.style.removeProperty('--t-accent-ink');
     applyBg(bg, doc);
+    applyInk(doc, btn);
+    if (doc.body && doc.readyState !== 'loading') watch(doc); else doc.addEventListener('DOMContentLoaded', () => watch(doc));
     if (t.font) {
       let link = doc.getElementById('mcTplFont');
       if (!link) { link = doc.createElement('link'); link.id = 'mcTplFont'; link.rel = 'stylesheet'; doc.head.appendChild(link); }
@@ -69,5 +86,43 @@
     try { doc.dispatchEvent(new CustomEvent('mc:template', { detail: { key: t.key } })); } catch (_) { }
     return t;
   }
-  window.MCTemplates = { list, keys, get, apply, palette, groups: { all: 'All', food: 'Food & sweets', grocery: 'Grocery & markets', retail: 'Small stores', wholesale: 'Wholesale', fashion: 'Fashion, luxury & beauty', tech: 'Tech', general: 'General' } };
+  /* ---------- contrast guard: text that ends up the same colour as what is behind it gets a readable colour ---------- */
+  const parse = c => { const m = String(c).match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/); return m ? { c: [+m[1], +m[2], +m[3]], a: m[4] === undefined ? 1 : +m[4] } : null; };
+  const L = a => { const [r, g, b] = a.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (x, y) => { const a = L(x), b = L(y); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+  function behind(el, win) {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = win.getComputedStyle(e);
+      if (cs.backgroundImage !== 'none' || e.tagName === 'IMG' || e.tagName === 'VIDEO') return null;
+      if (e !== el && (cs.position === 'absolute' || cs.position === 'fixed') && !parse(cs.backgroundColor)?.a) return null;
+      const p = parse(cs.backgroundColor); if (p && p.a > .85) return p.c;
+      if (e.tagName === 'BODY') return p && p.a ? p.c : [255, 255, 255];
+    }
+    return [255, 255, 255];
+  }
+  let gT = 0;
+  function guard(doc) {
+    clearTimeout(gT);
+    gT = setTimeout(() => {
+      const win = doc.defaultView, root = doc.querySelector('main') || doc.body; if (!root) return;
+      root.querySelectorAll('[data-mc-ink]').forEach(e => { e.style.removeProperty('color'); e.removeAttribute('data-mc-ink'); });
+      const seen = new Set();
+      const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() ? 1 : 3 });
+      let n, k = 0;
+      while ((n = walker.nextNode()) && k < 4000) {
+        k++; const el = n.parentElement; if (!el || seen.has(el)) continue; seen.add(el);
+        if (el.closest('svg,[hidden],.modal:not(.show)')) continue;
+        const fg = parse(win.getComputedStyle(el).color); if (!fg || fg.a < .4) continue;
+        const bg = behind(el, win); if (!bg) continue;
+        if (ratio(fg.c, bg) < 1.9) { el.style.setProperty('color', L(bg) > .42 ? '#1c1917' : '#f7f3ec', 'important'); el.setAttribute('data-mc-ink', ''); }
+      }
+    }, 250);
+  }
+  function watch(doc) {
+    if (doc.__mcGuard) { guard(doc); return; }
+    doc.__mcGuard = true; const root = doc.querySelector('main') || doc.body;
+    try { new doc.defaultView.MutationObserver(m => { if (m.some(x => x.type === 'childList' && [...x.addedNodes].some(a => a.nodeType === 1 && !(a.hasAttribute && a.hasAttribute('data-mc-ink'))))) guard(doc); }).observe(root, { childList: true, subtree: true }); } catch (_) { }
+    guard(doc);
+  }
+  window.MCTemplates = { list, keys, get, apply, palette, ink, guard, groups: { all: 'All', food: 'Food & sweets', grocery: 'Grocery & markets', retail: 'Small stores', wholesale: 'Wholesale', fashion: 'Fashion, luxury & beauty', tech: 'Tech', general: 'General' } };
 })();

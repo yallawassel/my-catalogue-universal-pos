@@ -5,7 +5,7 @@
   const T = MCTemplates, A = () => window.MCAdmin || {};
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m, e) => (A().setStatus ? A().setStatus(m, e) : alert(m));
-  let bg = '', group = 'all', pick = null, color = null, ready = false, loadedFor = '', device = 'phone';
+  let btn = '', bg = '', group = 'all', pick = null, color = null, ready = false, loadedFor = '', device = 'phone';
 
   // Old selects (AI page + hidden legacy select) get every template too.
   const opts = T.list.map(t => `<option value="${t.key}">${esc(t.name)} — ${esc(t.desc.split('.')[0])}</option>`).join('');
@@ -27,8 +27,8 @@
     const saved = A().biz?.catalogue_template || 'classic';
     $('dsGrid').innerHTML = T.list.filter(t => group === 'all' || t.group === group).map(t => `<button type="button" class="ds-card ${t.key === pick ? 'active' : ''} ${t.key === saved ? 'saved' : ''}" data-ds-key="${t.key}" aria-pressed="${t.key === pick}">${mock(t)}<div class="ds-info"><div class="ds-name">${t.icon} ${esc(t.name)}</div><div class="ds-desc">${esc(t.desc)}</div></div></button>`).join('');
     const t = T.get(pick), b = A().biz || {};
-    const dirty = pick !== (b.catalogue_template || 'classic') || (color || '').toLowerCase() !== (b.primary_color || '').toLowerCase() || (bg || '') !== (b.bg_color || '');
-    drawBg();
+    const dirty = pick !== (b.catalogue_template || 'classic') || (color || '').toLowerCase() !== (b.primary_color || '').toLowerCase() || (bg || '') !== (b.bg_color || '') || (btn || '') !== (b.btn_color || '');
+    drawBg(); drawBtn();
     $('dsCurrent').textContent = `Previewing: ${t.name}${dirty ? ' · not saved yet' : ' · this is your live design'}`;
     $('dsSave').disabled = !dirty;
   }
@@ -40,13 +40,20 @@
       + (bg && !BGS.some(([v]) => v === bg) ? `<button type="button" class="ds-swb on" data-ds-bg="${bg}" title="Your colour" style="background:${bg}"></button>` : '');
     if ($('dsBg') && bg) $('dsBg').value = bg;
   }
+  const BTNS = [['', 'Brand colour'], ['#111111', 'Black'], ['#ffffff', 'White'], ['#16a34a', 'Green'], ['#c9a45c', 'Gold'], ['#b91c1c', 'Red'], ['#1d4ed8', 'Blue'], ['#db2777', 'Pink'], ['#f59e0b', 'Orange']];
+  function drawBtn() {
+    const box = $('dsBtnSw'); if (!box) return;
+    box.innerHTML = BTNS.map(([v, n]) => `<button type="button" class="ds-swb ${(btn || '') === v ? 'on' : ''}" data-ds-btn="${v}" title="${n}" style="background:${v || color || '#173f35'};${v === '#ffffff' ? 'box-shadow:inset 0 0 0 1px #0003' : ''}">${v ? '' : '↺'}</button>`).join('')
+      + (btn && !BTNS.some(([v]) => v === btn) ? `<button type="button" class="ds-swb on" data-ds-btn="${btn}" title="Your colour" style="background:${btn}"></button>` : '');
+    if ($('dsBtn') && btn) $('dsBtn').value = btn;
+  }
   function send() {
     const f = $('dsFrame');
-    try { f.contentWindow && f.contentWindow.postMessage({ type: 'mc-preview', template: pick, color, bg }, location.origin); } catch (_) { }
+    try { f.contentWindow && f.contentWindow.postMessage({ type: 'mc-preview', template: pick, color, bg, btn }, location.origin); } catch (_) { }
   }
   function frameUrl() {
     const b = A().biz; if (!b) return '';
-    return new URL(`index.html?shop=${encodeURIComponent(b.slug)}&mcpreview=1&tpl=${encodeURIComponent(pick)}&color=${encodeURIComponent(color)}&bg=${encodeURIComponent(bg || '')}`, location.href).href;
+    return new URL(`index.html?shop=${encodeURIComponent(b.slug)}&mcpreview=1&tpl=${encodeURIComponent(pick)}&color=${encodeURIComponent(color)}&bg=${encodeURIComponent(bg || '')}&btn=${encodeURIComponent(btn || '')}`, location.href).href;
   }
   function fit() {
     const box = $('dsFrameBox'), stage = $('dsStage'); if (!box || !stage.clientWidth) return;
@@ -57,7 +64,7 @@
   }
   function load() {
     const b = A().biz; if (!b) return;
-    if (!ready) { pick = b.catalogue_template || 'classic'; color = b.primary_color || T.get(pick).color; $('dsColor').value = color; bg = b.bg_color || ''; ready = true; renderGroups(); }
+    if (!ready) { pick = b.catalogue_template || 'classic'; color = b.primary_color || T.get(pick).color; $('dsColor').value = color; bg = b.bg_color || ''; btn = b.btn_color || ''; ready = true; renderGroups(); }
     render();
     $('dsOpen').href = A().businessUrl ? A().businessUrl() : '#';
     if (loadedFor !== b.id) { loadedFor = b.id; $('dsFrame').src = frameUrl(); }
@@ -75,6 +82,8 @@
   });
   $('dsBgSw') && $('dsBgSw').addEventListener('click', e => { const c = e.target.closest('[data-ds-bg]'); if (!c) return; bg = c.dataset.dsBg; render(); send(); });
   $('dsBg') && $('dsBg').addEventListener('input', () => { bg = $('dsBg').value.toLowerCase(); render(); send(); });
+  $('dsBtnSw') && $('dsBtnSw').addEventListener('click', e => { const c = e.target.closest('[data-ds-btn]'); if (!c) return; btn = c.dataset.dsBtn; render(); send(); });
+  $('dsBtn') && $('dsBtn').addEventListener('input', () => { btn = $('dsBtn').value.toLowerCase(); render(); send(); });
   $('dsColor').addEventListener('input', () => { color = $('dsColor').value; render(); send(); });
   $('dsUseColor').addEventListener('click', () => { color = T.get(pick).color; $('dsColor').value = color; render(); send(); });
   document.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => {
@@ -87,6 +96,7 @@
     try {
       const r = await MC.sb.rpc('mc_saas_update_catalogue_design', { p_business_id: b.id, p_template: pick, p_primary_color: color, p_bg_color: bg || '' });
       if (r.error) throw r.error;
+      if ((btn || '') !== (b.btn_color || '')) { const r2 = await MC.sb.rpc('mc_saas_save_button_color', { p_business_id: b.id, p_btn_color: btn || '' }); if (r2.error) throw r2.error; b.btn_color = btn || null; }
       b.catalogue_template = pick; b.primary_color = color.toLowerCase(); b.bg_color = bg || null;
       if ($('brandColor')) $('brandColor').value = color;
       if ($('aiTemplateSelect')) $('aiTemplateSelect').value = pick;
