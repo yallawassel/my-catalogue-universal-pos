@@ -111,7 +111,7 @@
   $('navToggle').onclick = () => $('sideNav').classList.toggle('open');
 
   /* ---------------- online / offline queue ---------------- */
-  const isNetErr = e => !navigator.onLine || /fetch|network|Failed to|Load failed|timeout/i.test(String(e?.message || e));
+  const isNetErr = e => !navigator.onLine || /fetch|network|Failed to|Load failed|timeout|abort/i.test(String(e?.message || e) + ' ' + (e?.name || ''));
   P.isNetErr = isNetErr;
   function netUI() {
     $('netState').textContent = P.online ? '● Online' : '● Offline — sales are saved on this device';
@@ -121,36 +121,64 @@
     $('queueState').textContent = bad ? `⚠️ ${bad} need attention` : `⏳ ${n} waiting to sync`;
   }
   P.netUI = netUI;
-  window.addEventListener('online', () => { P.online = true; netUI(); P.sync(); });
+  window.addEventListener('online', () => { probe(); });
   window.addEventListener('offline', () => { P.online = false; netUI(); });
+  /* "is the internet really back?" — Wi-Fi can be connected with no internet behind it, so ask the server */
+  let probing = false;
+  async function probe() {
+    if (probing || !P.biz) return; probing = true;
+    try {
+      const r = await sb.from('mc_saas_pos_settings').select('business_id').eq('business_id', P.biz.id).limit(1);
+      if (r.error) throw r.error;
+      const was = P.online; P.online = true; netUI();
+      if (!was) { P.toast('🌐 Internet is back — syncing…'); P.sync(); }
+    } catch (e) { if (isNetErr(e)) { P.online = false; netUI(); } }
+    finally { probing = false; }
+  }
+  P.probe = probe;
+  setInterval(() => { if (!P.online && P.biz && !document.hidden) probe(); }, 15000);
+  const enqueue = item => { P.online = false; P.queue.push({ ...item, at: Date.now() }); P.save('queue', P.queue); netUI(); };
   const RPC = { sale: 'mc_saas_pos_record_sale', ret: 'mc_saas_pos_record_return', pay: 'mc_saas_pos_customer_payment', entry: 'mc_saas_pos_cash_entry' };
   const ARG = { sale: 'p_sale', ret: 'p_return', pay: 'p_pay', entry: 'p_entry' };
   // send now; if the network is down keep it in the device queue (same client_uuid = never duplicated)
   // any idempotent RPC can be queued: { rpc, args } — sent in order when the internet is back
   P.submitRpc = async (rpc, args, offlineData) => {
+    // already known offline: save on the device at once, no waiting for the network
+    if (!P.online) { enqueue({ rpc, args }); return { ok: true, offline: true, data: offlineData }; }
     try {
       const r = await sb.rpc(rpc, args); if (r.error) throw r.error;
       P.online = true; netUI(); return { ok: true, data: r.data };
     } catch (e) {
       if (!isNetErr(e)) throw e;
-      P.online = false; P.queue.push({ rpc, args, at: Date.now() }); P.save('queue', P.queue); netUI();
+      enqueue({ rpc, args });
       return { ok: true, offline: true, data: offlineData };
     }
   };
+  const offlineSubmit = (type, payload) => {
+    if (type === 'sale' && !payload.offline_label) payload.offline_label = P.nextOfflineLabel();
+    enqueue({ type, payload });
+    return { ok: true, offline: true, data: { invoice_label: payload.offline_label || ('OFFLINE-' + payload.client_uuid.slice(0, 6).toUpperCase()) } };
+  };
   P.submit = async (type, payload) => {
+    if (!P.online) return offlineSubmit(type, payload);
     try {
       const r = await sb.rpc(RPC[type], { p_business_id: P.biz.id, [ARG[type]]: payload });
       if (r.error) throw r.error;
       P.online = true; netUI();
       return { ok: true, data: r.data };
     } catch (e) {
-      if (isNetErr(e)) {
-        if (type === 'sale' && !payload.offline_label) payload.offline_label = P.nextOfflineLabel();
-        P.online = false; P.queue.push({ type, payload, at: Date.now() }); P.save('queue', P.queue); netUI();
-        return { ok: true, offline: true, data: { invoice_label: payload.offline_label || ('OFFLINE-' + payload.client_uuid.slice(0, 6).toUpperCase()) } };
-      }
+      if (isNetErr(e)) return offlineSubmit(type, payload);
       throw e;
     }
+  };
+  /* a simple change to one row (exchange rate, customer details…): sent now, or kept on the device and sent later */
+  P.submitUpdate = async (table, id, row, idCol = 'id') => {
+    const item = { upd: { table, id, idCol, row } };
+    if (!P.online) { enqueue(item); return { ok: true, offline: true }; }
+    try {
+      const r = await sb.from(table).update(row).eq(idCol, id); if (r.error) throw r.error;
+      P.online = true; netUI(); return { ok: true };
+    } catch (e) { if (!isNetErr(e)) throw e; enqueue(item); return { ok: true, offline: true }; }
   };
   let syncing = false;
   P.sync = async () => {
@@ -159,7 +187,8 @@
     try {
       for (const q of [...P.queue]) {
         try {
-          const r = q.rpc ? await sb.rpc(q.rpc, q.args) : await sb.rpc(RPC[q.type], { p_business_id: P.biz.id, [ARG[q.type]]: q.payload });
+          const r = q.upd ? await sb.from(q.upd.table).update(q.upd.row).eq(q.upd.idCol || 'id', q.upd.id)
+            : q.rpc ? await sb.rpc(q.rpc, q.args) : await sb.rpc(RPC[q.type], { p_business_id: P.biz.id, [ARG[q.type]]: q.payload });
           if (r.error) throw r.error;
           P.queue = P.queue.filter(x => x !== q); P.online = true;
         } catch (e) {
@@ -219,7 +248,20 @@
     P.customers = cu.data || [];
     await P.refreshStock();
     P.save('settings', P.settings); P.save('cashiers', P.cashiers); P.save('products', P.products); P.save('cats', P.cats); P.save('customers', P.customers);
+    warmPhotos();
   };
+  /* download item photos in the background (once a day) — the service worker keeps them for offline use */
+  async function warmPhotos() {
+    try {
+      if (!('caches' in window) || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+      const k = 'mcpos-photos-' + P.biz.id, today = P.today(); if (localStorage.getItem(k) === today) return;
+      const urls = [...new Set(P.products.map(p => p.image).filter(u => u && /^https:/.test(u)))].slice(0, 1500);
+      const cache = await caches.open('raffi-photos'); let i = 0;
+      const worker = async () => { while (i < urls.length && P.online) { const u = urls[i++]; try { if (!(await cache.match(u))) await fetch(u, { mode: 'no-cors', cache: 'no-store' }); } catch (_) { } } };
+      await Promise.all([worker(), worker(), worker()]);
+      if (i >= urls.length) localStorage.setItem(k, today);
+    } catch (_) { }
+  }
   P.refreshStock = async () => {
     try {
       // "Sell everything" switch (Stock page): stock is ignored, so the till shows no "Out" badges either
@@ -295,16 +337,28 @@
       const c = (r.data || [])[0]; if (!c) throw Error('Wrong PIN.');
       setCashier({ id: c.id, name: c.name, role: c.role });
     } catch (e) {
-      if (isNetErr(e)) { // offline: allow the last cashier who used this device
-        const last = P.load('cashier', null);
-        if (last && last.pinHash === await hash(pin)) return setCashier(last);
+      if (isNetErr(e)) { // offline: any cashier who has signed in on this device before
+        const c = await offlinePin(pin);
+        if (c) return setCashier(c);
+        $('pinErr').textContent = 'No internet. This PIN has not been used on this device yet — sign in once with internet.'; pin = ''; dots(); return;
       }
       $('pinErr').textContent = 'Wrong PIN.';
     }
     pin = ''; dots();
   }
   const hash = async s => { try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(P.biz.id + ':' + s)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (_) { return ''; } };
-  async function setCashier(c) { P.cashier = c; if (c) P.save('cashier', { ...c, pinHash: pin ? await hash(pin) : c.pinHash }); else P.save('cashier', null); pin = ''; await afterCashier(); }
+  // device list of PINs that worked online (only a salted hash is kept, never the PIN itself)
+  const rememberPin = async (c, p) => { const h = await hash(p); if (!h) return; const m = P.load('pins', {}); Object.keys(m).forEach(k => { if (m[k].pinHash === h) delete m[k]; }); m[c.id] = { id: c.id, name: c.name, role: c.role, pinHash: h }; P.save('pins', m); };
+  const offlinePin = async p => {
+    const h = await hash(p); if (!h) return null;
+    const known = Object.values(P.load('pins', {})), last = P.load('cashier', null);
+    if (last && last.pinHash) known.push(last);
+    const c = known.find(x => x.pinHash === h); if (!c) return null;
+    const now = (P.cashiers || []).find(x => x.id === c.id); // cashier switched off by the owner: refused
+    if (now && now.is_active === false) return null;
+    return { id: c.id, name: now ? now.name : c.name, role: now ? now.role : c.role, pinHash: h };
+  };
+  async function setCashier(c) { P.cashier = c; if (c) { const h = pin ? await hash(pin) : c.pinHash; if (pin) await rememberPin(c, pin); P.save('cashier', { ...c, pinHash: h }); } else P.save('cashier', null); pin = ''; await afterCashier(); }
   $('pinPad').addEventListener('click', e => {
     const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
     if (k === 'C') pin = ''; else if (k === 'OK') return pinSubmit(); else if (pin.length < 8) pin += k;
@@ -321,8 +375,10 @@
     if (managers.length) {
       const v = await P.ask('Owner mode', 'Enter a manager PIN', { type: 'password', inputmode: 'numeric' });
       if (!v) return;
-      const r = await sb.rpc('mc_saas_pos_pin_login', { p_business_id: P.biz.id, p_pin: v });
-      if (r.error || !r.data?.[0] || r.data[0].role !== 'manager') return P.toast('Wrong manager PIN.', true);
+      let ok = false;
+      try { const r = await sb.rpc('mc_saas_pos_pin_login', { p_business_id: P.biz.id, p_pin: v }); if (r.error) throw r.error; ok = !!r.data?.[0] && r.data[0].role === 'manager'; if (ok) await rememberPin(r.data[0], v); }
+      catch (e) { if (isNetErr(e)) { const c = await offlinePin(v); ok = !!c && c.role === 'manager'; } }
+      if (!ok) return P.toast('Wrong manager PIN.', true);
     }
     pin = ''; setCashier(null);
   };
@@ -402,10 +458,9 @@
     if (!P.isManager()) return P.toast('Only a manager can change the exchange rate.', true);
     const v = await P.ask('Exchange rate', `1 ${P.c1()} = how many ${P.c2()}?`, { type: 'number', inputmode: 'decimal', value: P.rate() });
     const n = P.num(v); if (!n) return;
-    const r = await sb.from('mc_saas_pos_settings').update({ lbp_rate: n, updated_at: new Date().toISOString() }).eq('business_id', P.biz.id);
-    if (r.error) return P.err(r.error);
+    let r; try { r = await P.submitUpdate('mc_saas_pos_settings', P.biz.id, { lbp_rate: n, updated_at: new Date().toISOString() }, 'business_id'); } catch (e) { return P.err(e); }
     P.settings.lbp_rate = n; P.save('settings', P.settings); P.drawRate();
-    P.hooks.renderCart && P.hooks.renderCart(); P.toast('✅ Rate updated.');
+    P.hooks.renderCart && P.hooks.renderCart(); P.toast(r.offline ? '📴 Rate changed on this device. It syncs when the internet is back.' : '✅ Rate updated.');
   };
 
   /* ---------------- start ---------------- */
@@ -413,7 +468,7 @@
     let session = null;
     await P.storeReady;
     let authErr = null;
-    try { const r = await sb.auth.getSession(); session = r.data.session; authErr = r.error; } catch (e) { authErr = e; }
+    try { const r = await Promise.race([sb.auth.getSession(), new Promise((_, no) => setTimeout(() => no(new TypeError('Failed to fetch (sign-in timeout)')), 6000))]); session = r.data.session; authErr = r.error; } catch (e) { authErr = e; }
     if (!session && (!navigator.onLine || (authErr && /fetch|network|retryable|timeout|load failed/i.test((authErr.name || '') + ' ' + (authErr.message || ''))))) {
       // no internet to renew the sign-in: open with the account already saved on this device (the cashier PIN is still asked)
       try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)); const raw = k && JSON.parse(localStorage.getItem(k)); const s0 = raw && (raw.currentSession || raw);

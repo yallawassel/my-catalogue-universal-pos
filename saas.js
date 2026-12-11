@@ -2,8 +2,23 @@
 (() => {
   const SUPABASE_URL = 'https://mkodburhxdrvfacytovb.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_FEJP96SGoEETQs_gaWjiqg_5LaRjyPw';
+  // A page can ask for a request time limit (the POS does): when the Wi-Fi is up but the internet is not,
+  // a request can hang for minutes. After the limit it fails like a network error, so the page works offline.
+  const LIMIT = Number(window.MC_FETCH_TIMEOUT) || 0;
+  const timedFetch = (input, init = {}) => {
+    if (!LIMIT) return fetch(input, init);
+    const ac = new AbortController(), outer = init.signal;
+    if (outer) { if (outer.aborted) ac.abort(); else outer.addEventListener('abort', () => ac.abort(), { once: true }); }
+    let timedOut = false; const t = setTimeout(() => { timedOut = true; ac.abort(); }, LIMIT);
+    return fetch(input, { ...init, signal: ac.signal })
+      .catch(e => { throw timedOut ? new TypeError('Failed to fetch (network timeout)') : e; })
+      .finally(() => clearTimeout(t));
+  };
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    global: { fetch: timedFetch },
+    // with a time limit the page has its own offline queue, so no silent retries (4 tries × the limit is too long to wait)
+    ...(LIMIT ? { db: { retry: false } } : {})
   });
   // Raffi app from Google Play (Trusted Web Activity): it opens admin.html?src=play.
   // Inside that app nothing may be sold for digital use (AI credits, plans), per Google Play payments policy.
