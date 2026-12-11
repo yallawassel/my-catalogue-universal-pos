@@ -142,9 +142,10 @@
       if (P.isManager()) { const l = b.querySelector('#ecLimit').value; data.credit_limit = l === '' ? null : P.num(l); }
       if (!data.name) return P.toast('Name is required.', true);
       try {
-        if (c) { const r = await sb.from('mc_saas_pos_customers').update({ ...data, updated_at: new Date().toISOString() }).eq('id', c.id); if (r.error) throw r.error; Object.assign(c, data); }
+        let off = false;
+        if (c) { const r = await P.submitUpdate('mc_saas_pos_customers', c.id, { ...data, updated_at: new Date().toISOString() }); off = r.offline; Object.assign(c, data); P.save('customers', P.customers); }
         else await P.createCustomer(data);
-        P.close(); drawCustomers(); P.toast('✅ Customer saved.');
+        P.close(); drawCustomers(); P.toast(off ? '📴 Customer saved on this device. It syncs when the internet is back.' : '✅ Customer saved.');
       } catch (e) { P.err(e); }
     };
   }
