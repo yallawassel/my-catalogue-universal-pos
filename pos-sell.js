@@ -28,9 +28,11 @@
   }
   function renderGrid() {
     const list = filtered();
+    // while typing a name, show every item's full name (sizes/codes at the end tell look-alike items apart)
+    $('grid').classList.toggle('searching', !!$('scan').value.trim());
     $('grid').innerHTML = list.slice(0, shown).map(p => {
       const out = P.stock.has(p.id) && P.stock.get(p.id) <= 0;
-      return `<button type="button" class="tile ${out ? 'out' : ''}" data-pid="${p.id}">${p.was1 || p.was2 ? '<span class="sale">SALE</span>' : ''}${stockBadge(p)}${p.is_active === false ? '<span class="offweb" title="Hidden on the online catalogue — still sold here">🚫🌐</span>' : ''}<div class="pic">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : esc((p.name || '?')[0])}</div><b>${esc(p.name)}</b><span class="pr">${priceTxt(p)}</span></button>`;
+      return `<button type="button" class="tile ${out ? 'out' : ''}" data-pid="${p.id}">${p.was1 || p.was2 ? '<span class="sale">SALE</span>' : ''}${stockBadge(p)}${p.is_active === false ? '<span class="offweb" title="Hidden on the online catalogue — still sold here">🚫🌐</span>' : ''}<div class="pic">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : esc((p.name || '?')[0])}</div><b title="${esc(p.name)}">${esc(p.name)}</b><span class="pr">${priceTxt(p)}</span></button>`;
     }).join('') || `<div class="empty">No products found.${P.products.length ? '' : ' Add products in the catalogue admin first.'}</div>`;
     $('moreProducts').hidden = list.length <= shown;
   }
