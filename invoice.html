@@ -23,17 +23,20 @@ h1{font-size:20px;margin:0}.sub{color:#64726b;font-size:14px}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #eef2ef}.kv:last-child{border:0}
 .tot{font-size:24px;font-weight:900}.tot span{font-size:18px}.disc b{color:#15803d}
 .bad{background:#fee2e2;color:#991b1b;border-radius:12px;padding:14px;font-weight:700}
+.steps{display:flex;gap:6px;flex-wrap:wrap}.steps span{font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;background:#f1f5f9;color:#94a3b8}.steps .done{background:#dcfce7;color:#166534}.steps .now{background:#0f2f27;color:#fff}
+.back{display:block;text-align:center;border-radius:14px;padding:13px;font-weight:800;text-decoration:none;background:#0f2f27;color:#fff;margin-top:4px}
 .foot{text-align:center;color:#94a3b8;font-size:12px;margin:18px 0}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9;padding:14px}.zoom.on{display:flex}
 .zoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:10px}.zoom button{position:absolute;top:12px;inset-inline-end:12px;background:#fff;border:0;border-radius:99px;width:40px;height:40px;font-size:18px;cursor:pointer}
 @media(max-width:480px){.it{grid-template-columns:104px 1fr;gap:11px}.ph{width:104px;height:104px}.nm{font-size:16px}.lt,.q b{font-size:18px}}
-@media print{body{background:#fff}.wrap{max-width:none;padding:0}.tools,.zoom{display:none!important}.card,.it{border-color:#ccc;break-inside:avoid}.it{grid-template-columns:90px 1fr;padding:8px;margin-bottom:6px}.ph{width:90px;height:90px}}
+@media print{body{background:#fff}.back,.steps{display:none}.wrap{max-width:none;padding:0}.tools,.zoom{display:none!important}.card,.it{border-color:#ccc;break-inside:avoid}.it{grid-template-columns:90px 1fr;padding:8px;margin-bottom:6px}.ph{width:90px;height:90px}}
 </style></head><body><main class="wrap" id="app"><div class="card">…</div></main>
 <div class="zoom" id="zoom"><button id="zx" aria-label="close">✕</button><img id="zi" alt=""></div>
 <script>
 (()=>{const {sb,esc,money}=MC;const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search),id=q.get('order'),tok=q.get('t');
 let lang=q.get('lang')||'ar';try{lang=localStorage.getItem('raffi-invoice-lang')||lang}catch(_){}
-const AR={'Invoice':'فاتورة','Order':'طلبية','Customer':'الزبون','Date':'التاريخ','items':'أصناف','pieces':'قطعة','Code':'كود','Price on request':'السعر عند الطلب — حدّد السعر','Subtotal':'مجموع الأصناف','Delivery fee':'التوصيل','Discount':'الخصم','Deposit paid':'العربون المدفوع','Remaining':'الباقي','Total':'المجموع الكلي','Print / PDF':'طباعة / PDF','Order not found. Check the link you received.':'ما لقينا الطلبية. تأكّد من اللينك.','Delivery date':'تاريخ التسليم','Occasion':'المناسبة','Pre-order':'طلب مسبق','+ items waiting for your price':'+ أصناف ناطرة سعرك'};
+const AR={'Invoice':'فاتورة','Order':'طلبية','Customer':'الزبون','Date':'التاريخ','items':'أصناف','pieces':'قطعة','Code':'كود','Price on request':'السعر عند الطلب — حدّد السعر','Subtotal':'مجموع الأصناف','Delivery fee':'التوصيل','Discount':'الخصم','Deposit paid':'العربون المدفوع','Remaining':'الباقي','Total':'المجموع الكلي','Print / PDF':'طباعة / PDF','Order not found. Check the link you received.':'ما لقينا الطلبية. تأكّد من اللينك.','Delivery date':'تاريخ التسليم','Occasion':'المناسبة','Pre-order':'طلب مسبق','+ items waiting for your price':'+ أصناف ناطرة سعرك','New':'جديدة','Confirmed':'تأكّدت','Preparing':'عم تتحضّر','Ready':'جاهزة','On the way':'عالطريق','Delivered':'تسلّمت','Cancelled':'انلغت','Your driver':'السائق','Follow the driver':'لاحق السائق','Back to the catalogue':'رجوع عالكتالوج','Delivery by':'التوصيل مع'};
+const ST=['new','confirmed','preparing','ready','out_for_delivery','delivered'],SL={new:'New',confirmed:'Confirmed',preparing:'Preparing',ready:'Ready',out_for_delivery:'On the way',delivered:'Delivered'};
 const T=s=>lang==='ar'?(AR[s]||s):s;let order=null,prods={};
 async function load(){if(!id||!tok)return;const r=await sb.rpc('mc_saas_track_order',{p_order_id:id,p_token:tok});order=r.data||null;if(!order)return;
  const ids=[...new Set((order.items||[]).map(x=>x.product_id).filter(Boolean))];
@@ -54,12 +57,13 @@ function draw(){document.documentElement.lang=lang;document.documentElement.dir=
  $('app').innerHTML=`<div class="card"><div class="top"><div class="biz">${b.logo_url?`<img src="${esc(b.logo_url)}" alt="">`:''}<div><h1>🧾 ${esc(T('Invoice'))} #${esc(o.order_number||'')}</h1><div class="sub">${esc(b.company_name||'')}</div></div></div>
   <div class="tools"><button class="tbtn" id="pr">🖨️ ${T('Print / PDF')}</button><button class="tbtn" id="lg">${lang==='ar'?'EN':'عربي'}</button></div></div>
   <div class="meta">${o.customer_name?`<span>${T('Customer')}: <b>${esc(o.customer_name)}</b></span>`:''}${dt?`<span>${T('Date')}: <b>${esc(dt)}</b></span>`:''}${o.is_preorder&&o.delivery_date?`<span>${T('Delivery date')}: <b>${esc(o.delivery_date)}${o.delivery_time?' '+esc(o.delivery_time):''}</b></span>`:''}${o.occasion?`<span>${T('Occasion')}: <b>${esc(o.occasion)}</b></span>`:''}</div></div>
+  ${o.status==='cancelled'?`<div class="card bad">✖ ${T('Cancelled')}</div>`:`<div class="card"><div class="steps">${ST.map((k,n)=>{const at=Math.max(0,ST.indexOf(o.status));return `<span class="${n<at?'done':n===at?'now':''}">${T(SL[k])}</span>`}).join('')}</div>${o.delivery&&(o.delivery.company||o.delivery.driver)?`<div class="meta">${o.delivery.company?`<span>${T('Delivery by')}: <b>${esc(o.delivery.company)}</b></span>`:''}${o.delivery.driver?`<span>🧑‍✈️ ${T('Your driver')}: <b>${esc(o.delivery.driver)}</b></span>`:''}${o.delivery.status==='picked_up'?`<a class="tbtn" href="track.html?order=${encodeURIComponent(id)}&t=${encodeURIComponent(tok)}">📍 ${T('Follow the driver')}</a>`:''}</div>`:''}</div>`}
   <div class="count">${items.length} ${T('items')} · ${pcs} ${T('pieces')}</div>${rows}
   <div class="card">${Number(o.delivery_fee)||Number(o.discount_amount)?`<div class="kv"><span>${T('Subtotal')}</span><b>${f(o.subtotal)}</b></div>`:''}${Number(o.delivery_fee)?`<div class="kv"><span>${T('Delivery fee')}${o.delivery_zone?' · '+esc(o.delivery_zone):''}</span><b>${f(o.delivery_fee)}</b></div>`:''}${Number(o.discount_amount)?`<div class="kv disc"><span>${T('Discount')}${o.discount_code?' ('+esc(o.discount_code)+')':''}</span><b>−${f(o.discount_amount)}</b></div>`:''}
   <div class="kv"><span class="tot"><span>${T('Total')}</span></span><span class="tot">${f(o.total)}</span></div>${dep?`<div class="kv disc"><span>${T('Deposit paid')}</span><b>${f(dep)}</b></div><div class="kv"><span>${T('Remaining')}</span><b>${f(Number(o.total)-dep)}</b></div>`:''}${waiting?`<div class="por">${T('+ items waiting for your price')}</div>`:''}</div>
-  <div class="foot">Raffi · myraffi.com</div>`;
+  ${b.slug?`<a class="back" href="index.html?shop=${encodeURIComponent(b.slug)}">${T('Back to the catalogue')}</a>`:''}<div class="foot">Raffi · myraffi.com</div>`;
  $('lg').onclick=()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('raffi-invoice-lang',lang)}catch(_){}draw()};$('pr').onclick=()=>window.print();
  document.querySelectorAll('[data-z]').forEach(el=>el.onclick=()=>{$('zi').src=el.dataset.z;$('zoom').classList.add('on')})}
 $('zx').onclick=$('zoom').onclick=e=>{if(e.target.id!=='zi')$('zoom').classList.remove('on')};
-load().then(draw,()=>{order=null;draw()});})();
+load().then(draw,()=>{order=null;draw()});setInterval(()=>{if(!document.hidden&&order)load().then(draw,()=>{})},60000);})();
 </script></body></html>
