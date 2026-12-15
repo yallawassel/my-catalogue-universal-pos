@@ -7,8 +7,8 @@
 <title>Raffi | رفّي — محلّك أونلاين: كتالوج + نقطة بيع</title>
 <meta name="description" content="رفّي: كتالوج محلّك أونلاين، طلبيات على واتساب أو من الصفحة، نقطة بيع، مخزون ودفتر ديون — بتطبيق واحد. Raffi: your shop online — catalogue, orders, POS, stock and debts in one app.">
 <meta property="og:title" content="Raffi | رفّي — محلّك أونلاين">
-<meta property="og:description" content="كتالوج + طلبيات + نقطة بيع + دفتر ديون، بتطبيق واحد.">
-<meta property="og:image" content="https://myraffi.com/media/raffi-share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://myraffi.com/"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:description" content="لكل مصلحة: تياب، مطاعم، كيترينغ، حلو، دكانة، جملة… كتالوج بيناسبك، طلبيات عالواتساب، نقطة بيع ومخزون.">
+<meta property="og:image" content="https://myraffi.com/media/raffi-share-2.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://myraffi.com/"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="raffi-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -165,8 +165,8 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     document.querySelectorAll('.cta .btn:not([data-share]), .final .btn:not([data-share])').forEach(b => { b.textContent = b.textContent.replace(/[←→]/, l === 'en' ? '→' : '←'); });
     setVideo(l); try { localStorage.setItem('raffi-lang', l); } catch (_) {}
   }
-  const SHARE_URL = 'https://myraffi.com/?ref=share';
-  const shareText = () => document.documentElement.lang === 'en' ? 'Raffi | رفّي — put your shop online in minutes: mobile catalogue, WhatsApp orders, POS, stock and a debt book, all in one app. Try it:' : 'رفّي | Raffi — حطّ محلّك أونلاين بدقائق: كتالوج عالموبايل، طلبيات عالواتساب، نقطة بيع، مخزون ودفتر ديون، كلّو بتطبيق واحد. جرّبو:';
+  const SHARE_URL = 'https://myraffi.com/?ref=share2';
+  const shareText = () => document.documentElement.lang === 'en' ? 'Raffi | رفّي — put your shop online in minutes, whatever your business: clothing, restaurant, catering, sweets, corner shop, wholesale, accessories… each gets a catalogue made for it. Mobile catalogue, WhatsApp orders, POS and stock, all in one app. Try it:' : 'رفّي | Raffi — حطّ محلّك أونلاين بدقائق، مهما كانت مصلحتك: تياب، مطعم، كيترينغ، حلو وشوكولا، دكانة، جملة، إكسسوار… وكل مصلحة بتاخد الكتالوج اللي بيناسبها. كتالوج عالموبايل، طلبيات عالواتساب، نقطة بيع ومخزون، كلّو بتطبيق واحد. جرّبو:';
   const sheet = document.getElementById('sheet');
   function openSheet() {
     const t = shareText(), u = SHARE_URL, e = encodeURIComponent;
