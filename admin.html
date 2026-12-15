@@ -50,6 +50,7 @@
       <h1>Your products, beautifully online — in minutes.</h1>
       <p>Build a colourful branded catalogue, take WhatsApp orders, sync prices straight from your POS and turn everyday phone photos into studio-quality product shots.</p>
       <button type="button" class="mc-auth-video" data-howto style="display:flex;align-items:center;gap:14px;position:relative;max-width:460px;width:100%"><img src="media/raffi-walkthrough.jpg" alt="" width="150" height="84" style="width:150px;max-width:40%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:12px;flex:0 0 auto"><span class="pl">▶</span><span class="tx"><b>Watch Raffi in 2 minutes</b><small dir="rtl">شوف رفّي بدقيقتين · عربي / English</small></span></button>
+      <button type="button" data-raffi-share style="display:inline-flex;align-items:center;gap:8px;margin:14px 0 6px;background:rgba(255,255,255,.2);color:#fff;border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;position:relative"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share Raffi · شارك رفّي</button>
       <div class="mc-feats">
         <div class="mc-feat"><span>🔌</span>Live POS connector — Windows POS, cloud POS or any Excel export</div>
         <div class="mc-feat"><span>📸</span>Auto pro photos — white background, shadow, perfect framing</div>
@@ -63,6 +64,7 @@
   <div class="mc-auth-form">
     <div class="mc-auth-card">
       <button type="button" class="btn ghost mc-auth-vlink" data-howto>▶️ New here? Watch how Raffi works · شوف كيف بيشتغل</button>
+      <button type="button" class="btn ghost mc-auth-vlink" data-raffi-share style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share Raffi · شارك رفّي</button>
       <h2 id="authTitle">Welcome back 👋</h2>
       <p class="hint" id="authSubtitle" style="margin:0">Sign in to manage your catalogue.</p>
       <div class="mc-tabs" role="tablist">
@@ -1358,4 +1360,18 @@ document.getElementById('trCancel').onclick=()=>{f.hidden=true};
 document.getElementById('trSend').onclick=async e=>{e.target.disabled=true;const r=await MC.sb.rpc('mc_saas_request_subscription',{p_business_id:b.id,p_plan:document.getElementById('trPlan').value,p_phone:document.getElementById('trPhone').value,p_way:document.getElementById('trWay').value,p_message:document.getElementById('trMsg').value});
  if(r.error){document.getElementById('trMsgOut').textContent='⚠️ '+r.error.message;e.target.disabled=false;return}trial()}}
 trial();})();</script>
+<div id="raffiShare" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:rgba(11,39,37,.55);display:none;align-items:flex-end;justify-content:center"><div style="background:#fff;color:#16302c;width:100%;max-width:460px;border-radius:22px 22px 0 0;padding:18px 18px 24px">
+<b style="font-size:19px">Share Raffi · شارك رفّي</b><p style="margin:4px 0 14px;color:#5b706b;font-size:14px">Send it to a shop owner · ابعتو لصاحب محل بيستفيد منّو</p>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;text-align:center;font-size:12px;font-weight:700">
+<a data-net="wa" target="_blank" rel="noopener" class="rs-i"><i style="background:#25d366">✆</i>WhatsApp</a><a data-net="fb" target="_blank" rel="noopener" class="rs-i"><i style="background:#1877f2">f</i>Facebook</a><a data-net="tg" target="_blank" rel="noopener" class="rs-i"><i style="background:#229ed9">➤</i>Telegram</a><a data-net="x" target="_blank" rel="noopener" class="rs-i"><i style="background:#111">X</i>X</a>
+<a data-net="li" target="_blank" rel="noopener" class="rs-i"><i style="background:#0a66c2">in</i>LinkedIn</a><a data-net="mail" class="rs-i"><i style="background:#64748b">✉</i>Email</a><button type="button" id="rsCopy" class="rs-i"><i style="background:#0f766e">⧉</i><span>Copy link</span></button><button type="button" id="rsMore" class="rs-i"><i style="background:#fbbf24;color:#16302c">⋯</i>More</button></div>
+<button type="button" id="rsClose" style="margin-top:16px;width:100%;background:#f3f8f7;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:800;cursor:pointer;color:#16302c">Close · سكّر</button></div></div>
+<style>.rs-i{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#16302c;background:none;border:0;font:inherit;cursor:pointer;padding:0}.rs-i i{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px;font-weight:800;color:#fff}@media(min-width:620px){#raffiShare{align-items:center!important}#raffiShare>div{border-radius:22px!important}}</style>
+<script>(()=>{const m=document.getElementById('raffiShare');if(!m)return;const U='https://myraffi.com/',T='رفّي | Raffi — حطّ محلّك أونلاين بدقائق: كتالوج عالموبايل، طلبيات عالواتساب، نقطة بيع، مخزون ودفتر ديون، كلّو بتطبيق واحد. جرّبو:',e=encodeURIComponent;
+const L={wa:'https://wa.me/?text='+e(T+' '+U),fb:'https://www.facebook.com/sharer/sharer.php?u='+e(U),tg:'https://t.me/share/url?url='+e(U)+'&text='+e(T),x:'https://twitter.com/intent/tweet?text='+e(T)+'&url='+e(U),li:'https://www.linkedin.com/sharing/share-offsite/?url='+e(U),mail:'mailto:?subject='+e('Raffi | رفّي')+'&body='+e(T+'\n'+U)};
+m.querySelectorAll('[data-net]').forEach(a=>a.href=L[a.dataset.net]);const more=document.getElementById('rsMore');if(!navigator.share)more.style.display='none';
+const close=()=>m.style.display='none';document.querySelectorAll('[data-raffi-share]').forEach(b=>b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();m.style.display='flex'}));
+more.onclick=async()=>{try{await navigator.share({title:'Raffi | رفّي',text:T,url:U});close()}catch(_){}};
+document.getElementById('rsCopy').onclick=async()=>{const sp=document.querySelector('#rsCopy span'),o=sp.textContent;try{await navigator.clipboard.writeText(U)}catch(_){const i=document.createElement('input');i.value=U;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove()}sp.textContent='✓ Copied';setTimeout(()=>sp.textContent=o,1500)};
+document.getElementById('rsClose').onclick=close;m.onclick=ev=>{if(ev.target===m)close()};document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});})();</script>
 </body></html>
