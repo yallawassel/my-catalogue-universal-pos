@@ -1,0 +1,65 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f2f27"><meta name="robots" content="noindex">
+<title>Invoice · Raffi</title>
+<meta property="og:title" content="🧾 Order with photos · Raffi"><meta property="og:description" content="Open to see every item with its photo, code, quantity and the total.">
+<meta property="og:image" content="https://myraffi.com/icon-512.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="saas.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f3;color:#14211c;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+.wrap{max-width:720px;margin:auto;padding:14px}.card{background:#fff;border:1px solid #dfe7e1;border-radius:18px;padding:16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.biz{display:flex;align-items:center;gap:10px;min-width:0}
+.biz img{width:48px;height:48px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid #eef2ef}
+h1{font-size:20px;margin:0}.sub{color:#64726b;font-size:14px}
+.tools{display:flex;gap:6px;flex-shrink:0}.tbtn{border:1px solid #cfdcd3;background:#fff;border-radius:99px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#14211c}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:#3d4a44}.meta b{color:#14211c}
+.count{margin:4px 2px 10px;font-weight:800;color:#3d4a44}
+.it{display:grid;grid-template-columns:132px 1fr;gap:14px;background:#fff;border:1px solid #dfe7e1;border-radius:18px;padding:12px;margin-bottom:10px;position:relative}
+.ph{width:132px;height:132px;border-radius:14px;background:#fff;border:1px solid #eef2ef;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in}
+.ph img{width:100%;height:100%;object-fit:contain}.ph.none{cursor:default;font-size:40px;color:#cbd5e1}
+.n{position:absolute;top:8px;inset-inline-start:8px;background:#0f2f27;color:#fff;font-size:12px;font-weight:800;border-radius:99px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.nm{font-weight:800;font-size:17px;overflow-wrap:anywhere}.code{display:inline-block;margin-top:4px;font:13px/1.3 ui-monospace,Menlo,Consolas,monospace;background:#f1f5f9;border-radius:8px;padding:3px 8px;color:#334155}
+.opt{font-size:14px;color:#64726b;margin-top:4px}
+.qty{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
+.q{font-size:15px}.q b{font-size:20px}.lt{font-size:20px;font-weight:900}.por{color:#b45309;font-weight:800;font-size:15px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #eef2ef}.kv:last-child{border:0}
+.tot{font-size:24px;font-weight:900}.tot span{font-size:18px}.disc b{color:#15803d}
+.bad{background:#fee2e2;color:#991b1b;border-radius:12px;padding:14px;font-weight:700}
+.foot{text-align:center;color:#94a3b8;font-size:12px;margin:18px 0}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9;padding:14px}.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:10px}.zoom button{position:absolute;top:12px;inset-inline-end:12px;background:#fff;border:0;border-radius:99px;width:40px;height:40px;font-size:18px;cursor:pointer}
+@media(max-width:480px){.it{grid-template-columns:104px 1fr;gap:11px}.ph{width:104px;height:104px}.nm{font-size:16px}.lt,.q b{font-size:18px}}
+@media print{body{background:#fff}.wrap{max-width:none;padding:0}.tools,.zoom{display:none!important}.card,.it{border-color:#ccc;break-inside:avoid}.it{grid-template-columns:90px 1fr;padding:8px;margin-bottom:6px}.ph{width:90px;height:90px}}
+</style></head><body><main class="wrap" id="app"><div class="card">…</div></main>
+<div class="zoom" id="zoom"><button id="zx" aria-label="close">✕</button><img id="zi" alt=""></div>
+<script>
+(()=>{const {sb,esc,money}=MC;const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search),id=q.get('order'),tok=q.get('t');
+let lang=q.get('lang')||'ar';try{lang=localStorage.getItem('raffi-invoice-lang')||lang}catch(_){}
+const AR={'Invoice':'فاتورة','Order':'طلبية','Customer':'الزبون','Date':'التاريخ','items':'أصناف','pieces':'قطعة','Code':'كود','Price on request':'السعر عند الطلب — حدّد السعر','Subtotal':'مجموع الأصناف','Delivery fee':'التوصيل','Discount':'الخصم','Deposit paid':'العربون المدفوع','Remaining':'الباقي','Total':'المجموع الكلي','Print / PDF':'طباعة / PDF','Order not found. Check the link you received.':'ما لقينا الطلبية. تأكّد من اللينك.','Delivery date':'تاريخ التسليم','Occasion':'المناسبة','Pre-order':'طلب مسبق','+ items waiting for your price':'+ أصناف ناطرة سعرك'};
+const T=s=>lang==='ar'?(AR[s]||s):s;let order=null,prods={};
+async function load(){if(!id||!tok)return;const r=await sb.rpc('mc_saas_track_order',{p_order_id:id,p_token:tok});order=r.data||null;if(!order)return;
+ const ids=[...new Set((order.items||[]).map(x=>x.product_id).filter(Boolean))];
+ if(ids.length){try{const p=await sb.from('mc_saas_products').select('id,name,name_ar,image,images,barcode,sku').in('id',ids);(p.data||[]).forEach(x=>prods[x.id]=x)}catch(_){}}}
+const photo=p=>{if(!p)return'';if(p.image)return p.image;const a=Array.isArray(p.images)?p.images:[];const f=a.find(Boolean);return typeof f==='string'?f:(f&&f.url)||''};
+function draw(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ if(!order){$('app').innerHTML=`<div class="card bad">${T('Order not found. Check the link you received.')}</div>`;return}
+ const o=order,b=o.business||{},cur=o.currency||'USD',f=n=>money(n,cur),items=o.items||[];
+ document.title=T('Invoice')+' #'+(o.order_number||'')+' · '+(b.company_name||'Raffi');
+ const pcs=items.reduce((s,x)=>s+(Number(x.quantity)||0),0),waiting=items.some(x=>x.price_on_request);
+ const dt=o.created_at?new Date(o.created_at).toLocaleString(lang==='ar'?'ar-LB':undefined,{dateStyle:'medium',timeStyle:'short'}):'';
+ const rows=items.map((x,i)=>{const p=prods[x.product_id],src=photo(p),code=[p&&p.sku,p&&p.barcode].filter(Boolean).filter((v,k,a)=>a.indexOf(v)===k).join(' · ');
+  const lt=x.line_total!=null?x.line_total:(x.unit_price!=null?(Number(x.quantity)||1)*Number(x.unit_price):null);
+  return `<div class="it"><span class="n">${i+1}</span><div class="ph${src?'':' none'}" ${src?`data-z="${esc(src)}"`:''}>${src?`<img src="${esc(src)}" alt="${esc(x.name)}" loading="lazy">`:'📦'}</div>
+  <div><div class="nm">${esc(x.name||'')}</div>${code?`<span class="code">${esc(T('Code'))}: <bdi dir="ltr">${esc(code)}</bdi></span>`:''}${x.variant||x.options?`<div class="opt">${esc([x.variant,x.options].filter(Boolean).join(' · '))}</div>`:''}
+  <div class="qty"><div class="q"><b>${esc(x.quantity)}</b> × ${esc(x.unit||'')}${x.unit_price!=null?` · ${f(x.unit_price)}`:''}</div>${x.price_on_request?`<div class="por">💬 ${T('Price on request')}</div>`:`<div class="lt">${f(lt)}</div>`}</div></div></div>`}).join('');
+ const dep=o.deposit_status==='paid'?Number(o.deposit_amount)||0:0;
+ $('app').innerHTML=`<div class="card"><div class="top"><div class="biz">${b.logo_url?`<img src="${esc(b.logo_url)}" alt="">`:''}<div><h1>🧾 ${esc(T('Invoice'))} #${esc(o.order_number||'')}</h1><div class="sub">${esc(b.company_name||'')}</div></div></div>
+  <div class="tools"><button class="tbtn" id="pr">🖨️ ${T('Print / PDF')}</button><button class="tbtn" id="lg">${lang==='ar'?'EN':'عربي'}</button></div></div>
+  <div class="meta">${o.customer_name?`<span>${T('Customer')}: <b>${esc(o.customer_name)}</b></span>`:''}${dt?`<span>${T('Date')}: <b>${esc(dt)}</b></span>`:''}${o.is_preorder&&o.delivery_date?`<span>${T('Delivery date')}: <b>${esc(o.delivery_date)}${o.delivery_time?' '+esc(o.delivery_time):''}</b></span>`:''}${o.occasion?`<span>${T('Occasion')}: <b>${esc(o.occasion)}</b></span>`:''}</div></div>
+  <div class="count">${items.length} ${T('items')} · ${pcs} ${T('pieces')}</div>${rows}
+  <div class="card">${Number(o.delivery_fee)||Number(o.discount_amount)?`<div class="kv"><span>${T('Subtotal')}</span><b>${f(o.subtotal)}</b></div>`:''}${Number(o.delivery_fee)?`<div class="kv"><span>${T('Delivery fee')}${o.delivery_zone?' · '+esc(o.delivery_zone):''}</span><b>${f(o.delivery_fee)}</b></div>`:''}${Number(o.discount_amount)?`<div class="kv disc"><span>${T('Discount')}${o.discount_code?' ('+esc(o.discount_code)+')':''}</span><b>−${f(o.discount_amount)}</b></div>`:''}
+  <div class="kv"><span class="tot"><span>${T('Total')}</span></span><span class="tot">${f(o.total)}</span></div>${dep?`<div class="kv disc"><span>${T('Deposit paid')}</span><b>${f(dep)}</b></div><div class="kv"><span>${T('Remaining')}</span><b>${f(Number(o.total)-dep)}</b></div>`:''}${waiting?`<div class="por">${T('+ items waiting for your price')}</div>`:''}</div>
+  <div class="foot">Raffi · myraffi.com</div>`;
+ $('lg').onclick=()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('raffi-invoice-lang',lang)}catch(_){}draw()};$('pr').onclick=()=>window.print();
+ document.querySelectorAll('[data-z]').forEach(el=>el.onclick=()=>{$('zi').src=el.dataset.z;$('zoom').classList.add('on')})}
+$('zx').onclick=$('zoom').onclick=e=>{if(e.target.id!=='zi')$('zoom').classList.remove('on')};
+load().then(draw,()=>{order=null;draw()});})();
+</script></body></html>

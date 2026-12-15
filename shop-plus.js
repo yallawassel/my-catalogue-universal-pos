@@ -9,7 +9,7 @@
     'Install App': 'تثبيت التطبيق', 'Business catalogue': 'كتالوج المتجر', 'Your order': 'طلبك', 'Total:': 'المجموع:', 'Your name': 'الاسم',
     'Phone number': 'رقم الهاتف', 'Delivery address': 'عنوان التوصيل', '📍 Share my delivery location': '📍 شارك موقع التوصيل',
     'Location sharing is optional.': 'مشاركة الموقع اختيارية.', 'Order notes': 'ملاحظات الطلب', 'Optional details': 'تفاصيل اختيارية',
-    'Send order to WhatsApp': 'أرسل الطلب على واتساب', 'Remove': 'إزالة', 'Your cart is empty.': 'سلّتك فارغة.', '🛒 Cart': '🛒 السلة', 'Cart': 'السلة',
+    'Send order to WhatsApp': 'أرسل الطلب على واتساب', 'Invoice with photos': 'الفاتورة مع الصور', 'Remove': 'إزالة', 'Your cart is empty.': 'سلّتك فارغة.', '🛒 Cart': '🛒 السلة', 'Cart': 'السلة',
     '＋ Add to cart': '＋ أضف إلى السلة', 'Add to cart': 'أضف إلى السلة', 'Add to bag': 'أضف إلى الحقيبة', 'Add to my box': 'أضف إلى علبتي', 'Order it': 'اطلبها قبل', 'day ahead': 'يوم', 'days ahead': 'أيام', 'Made to order': 'حسب الطلب', 'Catering & events': 'كيترينغ ومناسبات', 'View our menus': 'شوف المنيو', 'View the menu': 'شوف المنيو', 'Ask us': 'اسألنا', 'Gallery': 'معرض الصور', 'Our events': 'من مناسباتنا', 'See our menus': 'شوف المنيو', 'Plan my event': 'خطّط لمناسبتي', 'Choose a menu or package': 'اختار منيو أو باكيج', 'Pick the date of your event': 'نقّي تاريخ مناسبتك', 'Tell us your date and guests': 'قلّنا التاريخ وعدد الضيوف', 'Confirm with a deposit': 'أكّد بعربون', 'We confirm on WhatsApp': 'منأكّد معك عالواتساب', 'Menus & packages': 'المنيو والباكيجات', 'See the menu': 'شوف المنيو', 'Quantity': 'الكمية', 'Add to my event': 'زيد عمناسبتي', 'Made with love': 'معمول بحب', 'Shop by occasion': 'تسوّق حسب المناسبة', 'Gift ready': 'جاهزة للهدية', 'Personalised': 'حسب ذوقك', 'Order on WhatsApp': 'اطلب عالواتساب', 'Names, colours or a message? Write them at checkout.': 'أسامي، ألوان أو رسالة؟ اكتبها وقت تأكيد الطلب.', 'Add to gift box': 'زيد عالهدية', 'Add': 'أضف',
     'Price on request': 'السعر عند الطلب', 'Price on request — contact us for a quotation.': 'السعر عند الطلب — تواصل معنا لعرض سعر.',
     'Price on request — contact us.': 'السعر عند الطلب — تواصل معنا.', 'Ask on WhatsApp': 'اسأل على واتساب', 'Packet': 'علبة', 'Box': 'كرتونة', 'Piece': 'قطعة',
@@ -410,7 +410,8 @@
     const pm = payMethods().find(x => x[0] === pay) || ['cash', t('Cash on delivery'), ''];
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('shop', biz.slug); u.searchParams.set('order', id); u.searchParams.set('t', token);
     ev('checkout');
-    return { payload: { id, public_token: token, delivery_zone_id: c.z ? c.z.id : null, discount_code: disc ? disc.code : null, payment_method: zone === 'pickup' ? pm[0] + ' · pickup' : pm[0], language: lang, ...pre.payload },
+    const inv = new URL('invoice.html', location.href); inv.search = ''; inv.hash = ''; inv.searchParams.set('order', id); inv.searchParams.set('t', token);
+    return { invoiceUrl: inv.href, payload: { id, public_token: token, delivery_zone_id: c.z ? c.z.id : null, discount_code: disc ? disc.code : null, payment_method: zone === 'pickup' ? pm[0] + ' · pickup' : pm[0], language: lang, ...pre.payload },
       total: c.total, trackUrl: u.href, pay: pm, calc: c, pre };
   }
   function waLines(x, saved) {
