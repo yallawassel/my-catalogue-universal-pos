@@ -109,7 +109,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     <div class="fb a"><i>🛎️</i><span>طلبية جديدة<small>عالواتساب</small></span></div>
     <div class="fb b"><i>👗</i><span>تياب · مطعم<small>كيترينغ · دكّانة</small></span></div>
     <div class="fb c"><i>🧾</i><span>فاتورة بالصور<small>لكل طلبية</small></span></div>
-    <div class="pf"><video id="promo" autoplay muted loop playsinline preload="auto" poster="media/raffi-promo.jpg" src="media/raffi-promo.mp4"></video>
+    <div class="pf"><video id="promo" autoplay muted loop playsinline preload="auto" poster="media/raffi-promo.jpg?v=2" src="media/raffi-promo.mp4?v=2"></video>
     <button class="snd" type="button" id="snd">🔊 <span data-t="snd">اسمع الفيديو</span></button></div>
   </div>
   <div class="vshare"><button type="button" id="vshare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="vsh">شارك الفيديو</span></button></div>
@@ -217,7 +217,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   snd.onclick = () => { const en = document.documentElement.lang === 'en'; if (promo.muted) { promo.muted = false; promo.currentTime = 0; promo.play(); snd.classList.add('on'); snd.innerHTML = '🔇'; } else { promo.muted = true; snd.classList.remove('on'); snd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
   try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) promo.play().catch(() => {}); else promo.pause(); }), { threshold: .25 }).observe(promo); } catch (_) {}
   document.getElementById('vshare').onclick = async () => {
-    try { const r = await fetch('media/raffi-promo.mp4'); const f = new File([await r.blob()], 'raffi.mp4', { type: 'video/mp4' });
+    try { const r = await fetch('media/raffi-promo.mp4?v=2'); const f = new File([await r.blob()], 'raffi.mp4', { type: 'video/mp4' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: shareText() + ' ' + SHARE_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     openSheet();
   };
