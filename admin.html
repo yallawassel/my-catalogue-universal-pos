@@ -49,6 +49,8 @@
       <div class="mc-logo" style="padding:0 0 30px"><div class="mc-logo-mark"><img src="raffi-mark.svg" alt="Raffi"></div><div><b>Raffi <span dir="rtl" lang="ar">رفّي</span></b><small style="color:#fef3c7">Your shop, online · Catalogue + POS</small></div></div>
       <h1>Your products, beautifully online — in minutes.</h1>
       <p>Build a colourful branded catalogue, take WhatsApp orders, sync prices straight from your POS and turn everyday phone photos into studio-quality product shots.</p>
+      <div class="rp-wrap"><div class="rp-stage"><div class="rp-pf"><video id="rpPromo" muted loop playsinline preload="none" poster="media/raffi-promo.jpg" src="media/raffi-promo.mp4"></video><button type="button" class="rp-snd" id="rpSnd">🔊 اسمع · Sound</button></div></div>
+      <button type="button" class="rp-vs" id="rpVShare"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>شارك الفيديو · Share video</button></div>
       <button type="button" class="mc-auth-video" data-howto style="display:flex;align-items:center;gap:14px;position:relative;max-width:460px;width:100%"><img src="media/raffi-walkthrough.jpg" alt="" width="150" height="84" style="width:150px;max-width:40%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:12px;flex:0 0 auto"><span class="pl">▶</span><span class="tx"><b>Watch Raffi in 2 minutes</b><small dir="rtl">شوف رفّي بدقيقتين · عربي / English</small></span></button>
       <button type="button" data-raffi-share style="display:inline-flex;align-items:center;gap:8px;margin:14px 0 6px;background:rgba(255,255,255,.2);color:#fff;border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;position:relative"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share Raffi · شارك رفّي</button>
       <div class="mc-feats">
@@ -1374,4 +1376,23 @@ const close=()=>m.style.display='none';document.querySelectorAll('[data-raffi-sh
 more.onclick=async()=>{try{await navigator.share({title:'Raffi | رفّي',text:T,url:U});close()}catch(_){}};
 document.getElementById('rsCopy').onclick=async()=>{const sp=document.querySelector('#rsCopy span'),o=sp.textContent;try{await navigator.clipboard.writeText(U)}catch(_){const i=document.createElement('input');i.value=U;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove()}sp.textContent='✓ Copied';setTimeout(()=>sp.textContent=o,1500)};
 document.getElementById('rsClose').onclick=close;m.onclick=ev=>{if(ev.target===m)close()};document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});})();</script>
+<style>.rp-wrap{display:flex;flex-direction:column;align-items:center;margin:4px 0 18px;position:relative;z-index:1}
+.rp-stage{position:relative;display:flex;justify-content:center;padding:8px 0}
+.rp-stage:before{content:"";position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.35),rgba(255,255,255,0) 65%);animation:rpGlow 5s ease-in-out infinite}
+@keyframes rpGlow{50%{transform:scale(1.1);opacity:.7}}
+.rp-pf{position:relative;width:250px;aspect-ratio:9/16;background:#0a0a0a;border-radius:40px;padding:9px;box-shadow:0 34px 70px rgba(0,0,0,.45);transform:rotate(-3deg)}
+.rp-pf:after{content:"";position:absolute;top:16px;left:50%;width:70px;height:18px;margin-left:-35px;background:#0a0a0a;border-radius:99px}
+.rp-pf video{width:100%;height:100%;object-fit:cover;border-radius:31px;display:block;background:#0b2725}
+.rp-snd{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:2;background:#fbbf24;color:#16302c;border:0;border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.35);animation:rpPulse 2.2s ease-in-out infinite}
+.rp-snd.on{background:rgba(0,0,0,.55);color:#fff;animation:none}
+@keyframes rpPulse{50%{box-shadow:0 0 0 10px rgba(251,191,36,.3),0 10px 24px rgba(0,0,0,.35)}}
+.rp-vs{display:inline-flex;align-items:center;gap:8px;margin-top:14px;background:rgba(255,255,255,.2);color:#fff;border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer}
+@media(max-width:560px){.rp-pf{width:210px;border-radius:34px}.rp-pf video{border-radius:26px}}
+@media(prefers-reduced-motion:reduce){.rp-stage:before,.rp-snd{animation:none}}</style>
+<script>(()=>{const v=document.getElementById('rpPromo'),b=document.getElementById('rpSnd');if(!v)return;
+b.onclick=()=>{if(v.muted){v.muted=false;v.currentTime=0;v.play();b.classList.add('on');b.textContent='🔇'}else{v.muted=true;b.classList.remove('on');b.textContent='🔊 اسمع · Sound'}};
+try{new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!document.hidden)v.play().catch(()=>{});else v.pause()}),{threshold:.25}).observe(v)}catch(_){}
+document.getElementById('rpVShare').onclick=async()=>{const T='رفّي | Raffi — حطّ محلّك أونلاين بدقائق، مهما كانت مصلحتك. جرّبو: https://myraffi.com/?ref=share2';
+ try{const r=await fetch('media/raffi-promo.mp4');const f=new File([await r.blob()],'raffi.mp4',{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:T});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const m=document.getElementById('raffiShare');if(m)m.style.display='flex'};})();</script>
 </body></html>
