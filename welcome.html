@@ -64,6 +64,27 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
 .sheet .x{margin-top:16px;width:100%;background:#f3f8f7;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:800;cursor:pointer}
 @media(min-width:620px){.sheet{align-items:center}.sheet .bx{border-radius:22px}}
 @media(max-width:520px){.shr span{display:none}.brand span{display:none}.nav{gap:8px}.lang,.shr{padding:7px 9px}}
+.hero{overflow:hidden}.stage{position:relative;display:flex;justify-content:center;align-items:center;padding:10px 0 6px}
+.stage:before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(251,191,36,.45),rgba(20,184,166,0) 68%);filter:blur(10px);animation:glow 5s ease-in-out infinite}
+@keyframes glow{50%{transform:scale(1.12);opacity:.75}}
+.pf{position:relative;width:300px;aspect-ratio:9/16;background:#0a0a0a;border-radius:44px;padding:10px;box-shadow:0 40px 80px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.08) inset;transform:rotate(-3deg);transition:transform .4s;z-index:1}
+.pf:hover{transform:rotate(0) scale(1.02)}
+.pf:after{content:"";position:absolute;top:18px;left:50%;width:84px;height:22px;margin-left:-42px;background:#0a0a0a;border-radius:99px;z-index:2}
+.pf video{width:100%;height:100%;object-fit:cover;border-radius:34px;display:block;background:#0b2725}
+.snd{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;background:#fbbf24;color:#16302c;border:0;border-radius:99px;padding:11px 20px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35);white-space:nowrap;animation:pulse 2.2s ease-in-out infinite}
+.snd.on{background:rgba(0,0,0,.55);color:#fff;animation:none;padding:9px 14px}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(251,191,36,.25),0 10px 24px rgba(0,0,0,.35)}}
+.fb{position:absolute;z-index:2;background:#fff;color:#16302c;border-radius:16px;padding:10px 14px;font-weight:800;font-size:14px;box-shadow:0 16px 34px rgba(0,0,0,.3);display:flex;align-items:center;gap:8px;animation:flt 4s ease-in-out infinite;white-space:nowrap}
+.fb i{font-style:normal;font-size:20px}.fb small{display:block;font-weight:600;opacity:.6;font-size:12px}
+.fb.a{top:14%;inset-inline-start:calc(50% + 120px)}.fb.b{top:46%;inset-inline-end:calc(50% + 126px);animation-delay:-1.3s}.fb.c{bottom:14%;inset-inline-start:calc(50% + 112px);animation-delay:-2.6s}
+@keyframes flt{50%{transform:translateY(-10px)}}
+.vshare{position:relative;z-index:2;display:flex;justify-content:center;margin-top:14px}
+.vshare button{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.4);border-radius:99px;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer}
+.vshare svg{width:18px;height:18px}
+.howv{max-width:760px;margin:22px auto 0;scroll-margin-top:84px}
+@media(max-width:900px){.fb.a{inset-inline-start:calc(50% + 100px)}.fb.b{inset-inline-end:calc(50% + 100px)}.fb.c{inset-inline-start:calc(50% + 96px)}}
+@media(max-width:560px){.pf{width:250px;border-radius:38px}.pf video{border-radius:29px}.fb{font-size:12px;padding:8px 10px}.fb i{font-size:16px}.fb small{display:none}.fb.a,.fb.b,.fb.c{inset-inline-start:auto;inset-inline-end:auto}.fb.a{left:6px;top:7%}.fb.b{right:6px;top:48%}.fb.c{left:8px;bottom:18%}}
+@media(prefers-reduced-motion:reduce){.fb,.snd,.stage:before{animation:none}}
 </style>
 </head>
 <body>
@@ -83,9 +104,15 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     <div class="cta"><a class="btn amber" href="admin.html?signup=1" data-t="start2">جرّب رفّي ←</a><a class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.4)" href="#how" data-t="see">شوف كيف بيشتغل</a></div>
     <div class="tick"><span data-t="t1">✓ بلا برامج تنزّلها</span><span data-t="t2">✓ بيشتغل على أي موبايل</span><span data-t="t3">✓ عربي وإنكليزي</span></div>
   </div>
-  <div class="player" id="how">
-    <div class="vtabs"><button type="button" data-vl="ar" class="on">العربي</button><button type="button" data-vl="en">English</button></div>
-    <video id="vid" controls playsinline preload="metadata" poster="media/raffi-walkthrough.jpg" src="media/raffi-walkthrough-ar.mp4"></video>
+  <div>
+  <div class="stage">
+    <div class="fb a"><i>🛎️</i><span>طلبية جديدة<small>عالواتساب</small></span></div>
+    <div class="fb b"><i>👗</i><span>تياب · مطعم<small>كيترينغ · دكّانة</small></span></div>
+    <div class="fb c"><i>🧾</i><span>فاتورة بالصور<small>لكل طلبية</small></span></div>
+    <div class="pf"><video id="promo" autoplay muted loop playsinline preload="auto" poster="media/raffi-promo.jpg" src="media/raffi-promo.mp4"></video>
+    <button class="snd" type="button" id="snd">🔊 <span data-t="snd">اسمع الفيديو</span></button></div>
+  </div>
+  <div class="vshare"><button type="button" id="vshare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="vsh">شارك الفيديو</span></button></div>
   </div>
 </div></div>
 
@@ -116,6 +143,11 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     <div class="st"><b>2</b><h3 data-t="s2h">زيد منتجاتك</h3><p data-t="s2p">وحدة وحدة، أو كلّن سوا من ملف Excel أو من برنامجك.</p></div>
     <div class="st"><b>3</b><h3 data-t="s3h">ابعت الرابط</h3><p data-t="s3p">على الواتساب والإنستغرام، واستقبل الطلبيات.</p></div>
   </div>
+  <div class="howv" id="how"><h2 data-t="hh" style="text-align:center">🎬 بدّك تشوف كيف بتستعملو؟</h2><p class="lead" data-t="hl" style="text-align:center">فيديو قصير بيفرجيك رفّي خطوة خطوة.</p>
+  <div class="player">
+    <div class="vtabs"><button type="button" data-vl="ar" class="on">العربي</button><button type="button" data-vl="en">English</button></div>
+    <video id="vid" controls playsinline preload="none" poster="media/raffi-walkthrough.jpg" src="media/raffi-walkthrough-ar.mp4"></video>
+  </div></div>
   <div class="demo" style="margin-top:22px"><span data-t="dm">👀 بدك تشوف كتالوج حقيقي شغّال على رفّي؟</span><a class="btn pri small" href="index.html?shop=white-pack" target="_blank" rel="noopener" data-t="dmb">افتح مثال حي</a></div>
 </div></section>
 
@@ -154,7 +186,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     wh:'Made for every shop', wl:'Corner shops, supermarkets, wholesale, catering, electrical, dollar stores, clothing and restaurants.',
     w1:'🏪 Corner shop', w2:'🛒 Supermarket', w3:'📦 Wholesale', w4:'🍽️ Catering & food', w5:'💡 Electrical', w6:'💵 Dollar stores', w7:'👕 Clothing',
     sh:'Online in 3 steps', sl:'No developer, no hassle.', s1h:'Sign up', s1p:'With email or Google, in a minute.', s2h:'Add your products', s2p:'One by one, or all at once from Excel or your system.', s3h:'Share the link', s3p:'On WhatsApp and Instagram, and start taking orders.',
-    share:'Share', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
+    share:'Share', snd:'Play with sound', vsh:'Share the video', hh:'🎬 Want to see how to use it?', hl:'A short video that walks you through Raffi step by step.', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
   const AR = {}; document.querySelectorAll('[data-t]').forEach(e => AR[e.dataset.t] = e.innerHTML);
   const vid = document.getElementById('vid');
   function setVideo(l) { document.querySelectorAll('[data-vl]').forEach(b => b.classList.toggle('on', b.dataset.vl === l)); const s = 'media/raffi-walkthrough-' + l + '.mp4'; if (!vid.src.endsWith(s)) { const play = !vid.paused; vid.src = s; if (play) vid.play().catch(() => {}); } }
@@ -181,6 +213,14 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   document.getElementById('shx').onclick = () => sheet.classList.remove('on');
   sheet.onclick = e => { if (e.target === sheet) sheet.classList.remove('on'); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') sheet.classList.remove('on'); });
+  const promo = document.getElementById('promo'), snd = document.getElementById('snd');
+  snd.onclick = () => { const en = document.documentElement.lang === 'en'; if (promo.muted) { promo.muted = false; promo.currentTime = 0; promo.play(); snd.classList.add('on'); snd.innerHTML = '🔇'; } else { promo.muted = true; snd.classList.remove('on'); snd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
+  try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) promo.play().catch(() => {}); else promo.pause(); }), { threshold: .25 }).observe(promo); } catch (_) {}
+  document.getElementById('vshare').onclick = async () => {
+    try { const r = await fetch('media/raffi-promo.mp4'); const f = new File([await r.blob()], 'raffi.mp4', { type: 'video/mp4' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: shareText() + ' ' + SHARE_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    openSheet();
+  };
   document.getElementById('langBtn').onclick = () => setLang(document.documentElement.lang === 'en' ? 'ar' : 'en');
   document.querySelectorAll('[data-vl]').forEach(b => b.onclick = () => setVideo(b.dataset.vl));
   let l = 'ar'; try { l = localStorage.getItem('raffi-lang') || (/^ar/i.test(navigator.language || '') ? 'ar' : (new URLSearchParams(location.search).get('lang') || 'ar')); } catch (_) {}
