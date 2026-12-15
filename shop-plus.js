@@ -26,7 +26,7 @@
     'Delivery': 'التوصيل', 'Choose your area…': 'اختر منطقتك…', 'Pickup from the store': 'استلام من المحل', 'Home delivery': 'توصيل إلى المنزل',
     'Discount code': 'رمز الخصم', 'Apply': 'تطبيق', 'Payment': 'الدفع', 'Cash on delivery': 'الدفع عند الاستلام', 'Subtotal': 'المجموع الفرعي',
     'Delivery fee': 'رسوم التوصيل', 'Free': 'مجاني', 'Discount': 'الخصم', 'Track my order': 'تتبّع طلبي', 'Pay online now': 'ادفع أونلاين الآن',
-    'Options': 'الخيارات', 'Choose…': 'اختر…', 'You may also like': 'قد يعجبك أيضًا', 'Share': 'مشاركة', 'Link copied': 'تم نسخ الرابط', 'Back': 'رجوع',
+    'Description': 'الوصف', 'Read more': 'اقرا أكتر', 'Show less': 'أقل', 'Details': 'التفاصيل', 'Code': 'الكود', 'Barcode': 'الباركود', 'Category': 'الفئة', 'Options': 'الخيارات', 'Choose…': 'اختر…', 'You may also like': 'قد يعجبك أيضًا', 'Share': 'مشاركة', 'Link copied': 'تم نسخ الرابط', 'Back': 'رجوع',
     'Please choose': 'يرجى اختيار', 'Sold out': 'نفدت الكمية', 'Only a few left': 'باقي كم قطعة بس', 'In stock': 'متوفر', 'Please fill in': 'يرجى تعبئة', 'optional': 'اختياري', 'Write here…': 'اكتب هون…',
     'Send my order by': 'أرسل طلبي عبر', 'WhatsApp': 'واتساب', 'Phone call': 'اتصال هاتفي', 'Telegram': 'تيليغرام', 'Here, on this page': 'هنا من الصفحة',
     'Send order': 'أرسل الطلب', 'Send order by Telegram': 'أرسل الطلب على تيليغرام', 'Send order, then call': 'أرسل الطلب ثم اتصل',
@@ -207,6 +207,7 @@
     const el = ensurePdp(); draw(); el.hidden = false; setTimeout(updVariant, 0); el.scrollTop = 0; document.body.classList.add('mc-noscroll');
     seo(p); ev('product_view', p.id); return true;
   }
+  document.addEventListener('click', e => { const n = e.target.closest('#products .product .name, #products .product .desc'); if (!n) return; const a = n.closest('.product'); const k = a && a.querySelector('[data-id],[data-add],[data-zoom]'); let id = k && (k.dataset.id || k.dataset.add); if (!id && k && k.dataset.zoom != null) { const pr = (S().products || [])[Number(k.dataset.zoom)]; id = pr && pr.id; } if (id) open(id); });
   function closePdp() { const el = $('mcPdp'); if (el) el.hidden = true; document.body.classList.remove('mc-noscroll'); cur = null; unseo(); }
   function draw() {
     const p = cur, { fmt } = S(), biz = S().biz, imgs = gallery(p);
@@ -225,11 +226,11 @@
       ${opts.map((o, i) => optField(o, i)).join('')}<div class="mc-var-st" id="mcVarSt"></div>
       ${p.soldOut ? '' : `<div class="mc-pdp-buy"><div class="mc-pdp-qty"><button type="button" data-q="-1">−</button><b id="mcPdpQty">${curQty}</b><button type="button" data-q="1">+</button></div>
         <button type="button" class="mc-pdp-add" data-pdp="add">${quote ? t('Ask on WhatsApp') : t('＋ Add to cart')}</button></div>`}
-      ${p.description ? `<div class="mc-pdp-desc">${esc(p.description).replace(/\n/g, '<br>')}</div>` : ''}
-      ${p.sku ? `<div class="mc-pdp-meta">SKU: ${esc(p.sku)}</div>` : ''}
+      ${p.description ? (() => { const long = String(p.description).length > 280 || String(p.description).split('\n').length > 5; return `<section class="mc-pdp-sec"><h3>${t('Description')}</h3><div class="mc-pdp-desc${long ? ' clamp' : ''}" id="mcPdpDesc">${String(p.description).split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')}</div>${long ? `<button type="button" class="mc-pdp-more" data-pdp="more">${t('Read more')} ▾</button>` : ''}</section>`; })() : ''}
+      ${p.sku || p.barcode || p.category ? `<section class="mc-pdp-sec mc-pdp-specs"><h3>${t('Details')}</h3>${p.category ? `<div><span>${t('Category')}</span><b>${esc(p.category)}</b></div>` : ''}${p.sku ? `<div><span>${t('Code')}</span><b dir="ltr">${esc(p.sku)}</b></div>` : ''}${p.barcode && p.barcode !== p.sku ? `<div><span>${t('Barcode')}</span><b dir="ltr">${esc(p.barcode)}</b></div>` : ''}</section>` : ''}
       ${wa ? `<a class="mc-pdp-wa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent((lang === 'ar' ? 'مرحبا، عندي سؤال عن: ' : 'Hello, I have a question about: ') + p.name + '\n' + productUrl(p))}">💬 ${t('Ask on WhatsApp')}</a>` : ''}
       </div></div>
-      ${rel.length ? `<h3 class="mc-pdp-rel-t">${t('You may also like')}</h3><div class="mc-pdp-rel">${rel.map(r => `<button type="button" data-open="${esc(r.id)}">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : `<span class="mc-pdp-ph">${esc(r.name.slice(0, 1))}</span>`}<b>${esc(r.name)}</b><small>${[r.price1, r.price2].map(Number).find(Number.isFinite) !== undefined ? fmt([r.price1, r.price2].map(Number).find(Number.isFinite)) : t('Price on request')}</small></button>`).join('')}</div>` : ''}`;
+      ${rel.length ? `<h3 class="mc-pdp-rel-t"><span>${t('You may also like')}</span></h3><div class="mc-pdp-rel">${rel.map(r => `<button type="button" data-open="${esc(r.id)}">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : `<span class="mc-pdp-ph">${esc(r.name.slice(0, 1))}</span>`}<b>${esc(r.name)}</b><small>${[r.price1, r.price2].map(Number).find(Number.isFinite) !== undefined ? fmt([r.price1, r.price2].map(Number).find(Number.isFinite)) : t('Price on request')}</small></button>`).join('')}</div>` : ''}`;
   }
   /* ---------- photo gallery (swipe, arrows, dots, counter) ---------- */
   function galIdx() { const t = $('mcGalTrack'); return t ? Math.round(t.scrollLeft / Math.max(1, t.clientWidth)) * (document.dir === 'rtl' || getComputedStyle(t).direction === 'rtl' ? -1 : 1) : 0; }
@@ -303,6 +304,7 @@
     if (b.dataset.unitPdp) { curUnit = Number(b.dataset.unitPdp); $('mcPdp').querySelectorAll('[data-unit-pdp]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if (b.dataset.q) { curQty = Math.max(1, Math.min(999, curQty + Number(b.dataset.q))); $('mcPdpQty').textContent = curQty; return; }
     if (b.dataset.open) { open(b.dataset.open, false); history.replaceState({ ...(history.state || {}), mcOverlay: 'pdp', pid: b.dataset.open }, '', productUrl(cur)); $('mcPdp').scrollTop = 0; return; }
+    if (b.dataset.pdp === 'more') { const d = $('mcPdpDesc'); if (d) { const open = d.classList.toggle('clamp') === false; b.textContent = open ? t('Show less') + ' ▴' : t('Read more') + ' ▾'; } return; }
     if (b.dataset.pdp === 'share') {
       const url = productUrl(p);
       if (window.MCShare) { const u = [[p.label1, p.price1], [p.label2, p.price2]].find(x => x[1] != null && String(x[1]).trim() !== '' && Number.isFinite(Number(x[1])));

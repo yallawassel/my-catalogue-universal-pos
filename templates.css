@@ -756,3 +756,45 @@ body.mc-bg :is(.L-bak-hero,.L-bou-hero,.L-gf-hero,.L-be-hero,.L-rs-hero,.L-fa-he
 @media(min-width:1100px){.L-evx-svcs{grid-template-columns:repeat(3,1fr)}.L-evx-gal{columns:4}}
 @media(min-width:760px){.L-evx-svcs{display:flex;flex-wrap:wrap;justify-content:center}.L-evx-svc{flex:0 1 calc(50% - 34px);max-width:460px}}
 @media(min-width:1100px){.L-evx-svc{flex-basis:calc(33.3% - 34px)}}
+
+/* ---------- v21 pro product page + clearer product cards ---------- */
+.mc-pdp{background:#f6f7f9}
+body.mc-bg .mc-pdp,body.mc-bg #mcPdp{background:color-mix(in srgb,var(--t-bg,#f6f7f9) 88%,#fff)!important}
+.mc-pdp-body{gap:22px;padding-top:16px}
+.mc-pdp-gal .mc-gal,.mc-pdp-gal>.mc-pdp-ph{background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(16,24,40,.06)}
+#mcPdp .mc-gal img{max-height:min(62vh,560px);padding:14px}
+.mc-pdp-info{background:#fff;color:#16201d;border:1px solid rgba(0,0,0,.07);border-radius:22px;padding:20px;box-shadow:0 10px 30px rgba(16,24,40,.05);align-self:start}
+.mc-pdp-cat{display:inline-block;font-size:12px;letter-spacing:.06em;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--brand,#173f35) 10%,#fff);color:var(--brand,#173f35);opacity:1}
+.mc-pdp-info h2{margin:10px 0 14px;font-weight:900;letter-spacing:-.01em}
+.mc-pdp-units button{border-width:1.5px;border-color:#e4e7ec;border-radius:14px;min-width:120px;padding:12px 16px;transition:border-color .15s,box-shadow .15s}
+.mc-pdp-units button span{font-size:13px;color:#667085;font-weight:700}
+.mc-pdp-units b{font-size:21px;font-weight:900}
+.mc-pdp-buy{margin:16px 0 4px;padding-top:4px}
+.mc-pdp-qty{border-color:#e4e7ec;border-radius:14px}
+.mc-pdp-add{border-radius:14px;height:50px;box-shadow:0 8px 20px color-mix(in srgb,var(--brand,#173f35) 28%,transparent)}
+.mc-pdp-sec{border-top:1px solid #eef0f3;margin-top:18px;padding-top:16px}
+.mc-pdp-sec h3{margin:0 0 10px;font-size:15px;font-weight:900;letter-spacing:.01em}
+.mc-pdp-desc{margin:0;font-size:15.5px;line-height:1.85;color:#3b4552;overflow-wrap:anywhere}
+.mc-pdp-desc p{margin:0 0 10px}.mc-pdp-desc p:last-child{margin:0}
+.mc-pdp-desc.clamp{max-height:9.3em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.mc-pdp-more{margin-top:8px;border:0;background:none;padding:6px 0;font:inherit;font-weight:800;color:var(--brand,#173f35);cursor:pointer}
+.mc-pdp-specs div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #eef0f3;font-size:14px}
+.mc-pdp-specs div:last-child{border-bottom:0}.mc-pdp-specs span{color:#667085}.mc-pdp-specs b{font-weight:800;text-align:end;overflow-wrap:anywhere}
+.mc-gal-count{direction:ltr;unicode-bidi:isolate}
+.mc-pdp-wa{box-sizing:border-box;display:flex;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:18px;padding:13px;border-radius:14px;background:#fff;color:#128c4a;border:1.5px solid #25d366}
+.mc-pdp-rel-t{display:flex;align-items:center;gap:12px;margin:26px auto 12px;font-size:18px;font-weight:900}
+.mc-pdp-rel-t:after{content:"";flex:1;height:1px;background:#e4e7ec}
+.mc-pdp-rel{grid-auto-columns:168px;gap:12px;padding-bottom:16px;scroll-snap-type:x mandatory}
+.mc-pdp-rel button{scroll-snap-align:start;border:1px solid #e9ecf0;border-radius:18px;padding:10px;gap:6px;box-shadow:0 4px 14px rgba(16,24,40,.06)}
+.mc-pdp-rel img,.mc-pdp-rel .mc-pdp-ph{border-radius:12px;background:#f8f9fb}
+.mc-pdp-rel b{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.mc-pdp-rel small{opacity:1;font-weight:900;color:var(--brand,#173f35);font-size:14px}
+@media (max-width:760px){
+  .mc-pdp-info{border-radius:22px 22px 0 0;margin:0 -12px;padding:20px 16px 8px;border-left:0;border-right:0;box-shadow:0 -10px 30px rgba(16,24,40,.06)}
+  .mc-pdp-rel{grid-auto-columns:150px}
+}
+/* product list: every product is its own clear card, short description */
+#products .product{border:1px solid color-mix(in srgb,var(--t-line,#e4e7ec) 80%,#cfd5dd);box-shadow:0 2px 10px rgba(16,24,40,.05)}
+#products .product .desc{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+#products .product .name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#products .product .name,#products .product .desc{cursor:pointer}
