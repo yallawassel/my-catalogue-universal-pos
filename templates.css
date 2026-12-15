@@ -526,6 +526,7 @@ body.template-luxury .addbtn.mc-quote-btn,body.template-fashion .addbtn.mc-quote
 .mc-steps li.now::before{background:var(--brand,#173f35);border-color:var(--brand,#173f35);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand,#173f35) 25%,transparent)}
 .mc-track-items{display:grid;gap:6px;border:1px solid rgba(0,0,0,.1);border-radius:12px;padding:10px}
 .mc-track-items div{display:flex;justify-content:space-between;gap:10px}
+.mc-track-items .mc-ti{align-items:center}.mc-ti>img,.mc-ti>i{flex:0 0 64px;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:26px}.mc-ti>span{flex:1;min-width:0}.mc-ti>b{white-space:nowrap}
 .mc-track-items small{opacity:.65}
 .mc-track-biz{display:flex;align-items:center;gap:10px;font-size:18px}.mc-track-biz img{width:44px;height:44px;border-radius:10px;object-fit:cover}
 
