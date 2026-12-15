@@ -53,12 +53,24 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
 [data-en]{}
 @media(max-width:900px){.hero .grid{grid-template-columns:1fr}.hero h1{font-size:34px}.feats,.steps{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.feats,.steps{grid-template-columns:1fr}.nav .login{display:none}.hero{padding:34px 0 44px}.hero p{font-size:17px}section{padding:42px 0}h2{font-size:26px}}
+.shr{background:#fff;border:1.5px solid #dde9e6;border-radius:10px;padding:7px 11px;font:inherit;font-weight:800;cursor:pointer;color:#0f766e;display:inline-flex;align-items:center;gap:6px}
+.shr svg,.btn svg{width:18px;height:18px}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(11,39,37,.55);display:none;align-items:flex-end;justify-content:center}.sheet.on{display:flex}
+.sheet .bx{background:#fff;width:100%;max-width:460px;border-radius:22px 22px 0 0;padding:18px 18px 24px}
+.sheet h3{margin:0 0 4px;font-size:19px}.sheet .sl{margin:0 0 14px;color:#5b706b;font-size:14px}
+.sheet .gr{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 10px}
+.sheet .gr a,.sheet .gr button{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;font:inherit;font-size:12px;font-weight:700;color:#16302c;background:none;border:0;cursor:pointer;padding:0}
+.sheet .gr i{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px;font-weight:800;color:#fff}
+.sheet .x{margin-top:16px;width:100%;background:#f3f8f7;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:800;cursor:pointer}
+@media(min-width:620px){.sheet{align-items:center}.sheet .bx{border-radius:22px}}
+@media(max-width:520px){.shr span{display:none}.brand span{display:none}.nav{gap:8px}.lang,.shr{padding:7px 9px}}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
   <a class="brand" href="./welcome.html"><img src="raffi-mark.svg" alt="">Raffi <span style="color:#0f766e">| رفّي</span></a>
   <span class="sp"></span>
+  <button class="shr" type="button" data-share aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="share">شارك</span></button>
   <button class="lang" type="button" id="langBtn">English</button>
   <a class="btn ghost small login" href="admin.html" data-t="login">تسجيل الدخول</a>
   <a class="btn pri small" href="admin.html?signup=1" data-t="start">جرّب رفّي</a>
@@ -110,11 +122,25 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
 <section style="padding-top:0"><div class="wrap"><div class="final">
   <h2 data-t="ch">جاهز تحطّ محلّك أونلاين؟</h2>
   <p data-t="cp">سجّل اليوم وجرّب رفّي على محلّك.</p>
-  <a class="btn amber" href="admin.html?signup=1" data-t="start3">جرّب رفّي ←</a>
+  <a class="btn amber" href="admin.html?signup=1" data-t="start3">جرّب رفّي ←</a> <button class="btn ghost" type="button" data-share style="color:#fff;border-color:rgba(255,255,255,.45);margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="share2">شارك رفّي مع صاحب محل</span></button>
 </div></div></section>
 
 <footer><div class="wrap"><img src="raffi-mark.svg" alt="" style="width:28px;vertical-align:middle"> Raffi | رفّي · myraffi.com · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></div></footer>
 
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="bx">
+  <h3 data-t="shh">شارك رفّي</h3><p class="sl" data-t="shl">ابعتو لصاحب محل بيستفيد منّو.</p>
+  <div class="gr">
+    <a data-net="wa" target="_blank" rel="noopener"><i style="background:#25d366">✆</i>WhatsApp</a>
+    <a data-net="fb" target="_blank" rel="noopener"><i style="background:#1877f2">f</i>Facebook</a>
+    <a data-net="tg" target="_blank" rel="noopener"><i style="background:#229ed9">➤</i>Telegram</a>
+    <a data-net="x" target="_blank" rel="noopener"><i style="background:#111">X</i>X</a>
+    <a data-net="li" target="_blank" rel="noopener"><i style="background:#0a66c2">in</i>LinkedIn</a>
+    <a data-net="mail"><i style="background:#64748b">✉</i>Email</a>
+    <button type="button" id="cpy"><i style="background:#0f766e">⧉</i><span data-t="copy">انسخ الرابط</span></button>
+    <button type="button" id="more"><i style="background:#fbbf24;color:#16302c">⋯</i><span data-t="more">غير تطبيق</span></button>
+  </div>
+  <button class="x" type="button" id="shx" data-t="close">سكّر</button>
+</div></div>
 <script>
 (() => {
   const EN = { login:'Sign in', start:'Try Raffi', h1:'Your shop <em>online</em> in minutes', sub:'A mobile catalogue, orders that ring your phone, a point of sale, stock and a debt book — one app, in Arabic and English.', start2:'Try Raffi →', see:'See how it works', t1:'✓ Nothing to install', t2:'✓ Works on any phone', t3:'✓ Arabic & English',
@@ -128,7 +154,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     wh:'Made for every shop', wl:'Corner shops, supermarkets, wholesale, catering, electrical, dollar stores, clothing and restaurants.',
     w1:'🏪 Corner shop', w2:'🛒 Supermarket', w3:'📦 Wholesale', w4:'🍽️ Catering & food', w5:'💡 Electrical', w6:'💵 Dollar stores', w7:'👕 Clothing',
     sh:'Online in 3 steps', sl:'No developer, no hassle.', s1h:'Sign up', s1p:'With email or Google, in a minute.', s2h:'Add your products', s2p:'One by one, or all at once from Excel or your system.', s3h:'Share the link', s3p:'On WhatsApp and Instagram, and start taking orders.',
-    dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
+    share:'Share', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
   const AR = {}; document.querySelectorAll('[data-t]').forEach(e => AR[e.dataset.t] = e.innerHTML);
   const vid = document.getElementById('vid');
   function setVideo(l) { document.querySelectorAll('[data-vl]').forEach(b => b.classList.toggle('on', b.dataset.vl === l)); const s = 'media/raffi-walkthrough-' + l + '.mp4'; if (!vid.src.endsWith(s)) { const play = !vid.paused; vid.src = s; if (play) vid.play().catch(() => {}); } }
@@ -136,9 +162,25 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     const d = l === 'en' ? EN : AR; document.querySelectorAll('[data-t]').forEach(e => { if (d[e.dataset.t]) e.innerHTML = d[e.dataset.t]; });
     document.documentElement.lang = l; document.documentElement.dir = l === 'en' ? 'ltr' : 'rtl';
     document.getElementById('langBtn').textContent = l === 'en' ? 'العربي' : 'English';
-    document.querySelectorAll('.cta .btn, .final .btn').forEach(b => { b.textContent = b.textContent.replace(/[←→]/, l === 'en' ? '→' : '←'); });
+    document.querySelectorAll('.cta .btn:not([data-share]), .final .btn:not([data-share])').forEach(b => { b.textContent = b.textContent.replace(/[←→]/, l === 'en' ? '→' : '←'); });
     setVideo(l); try { localStorage.setItem('raffi-lang', l); } catch (_) {}
   }
+  const SHARE_URL = 'https://myraffi.com/';
+  const shareText = () => document.documentElement.lang === 'en' ? 'Raffi | رفّي — put your shop online in minutes: mobile catalogue, WhatsApp orders, POS, stock and a debt book, all in one app. Try it:' : 'رفّي | Raffi — حطّ محلّك أونلاين بدقائق: كتالوج عالموبايل، طلبيات عالواتساب، نقطة بيع، مخزون ودفتر ديون، كلّو بتطبيق واحد. جرّبو:';
+  const sheet = document.getElementById('sheet');
+  function openSheet() {
+    const t = shareText(), u = SHARE_URL, e = encodeURIComponent;
+    const links = { wa: 'https://wa.me/?text=' + e(t + ' ' + u), fb: 'https://www.facebook.com/sharer/sharer.php?u=' + e(u), tg: 'https://t.me/share/url?url=' + e(u) + '&text=' + e(t), x: 'https://twitter.com/intent/tweet?text=' + e(t) + '&url=' + e(u), li: 'https://www.linkedin.com/sharing/share-offsite/?url=' + e(u), mail: 'mailto:?subject=' + e('Raffi | رفّي') + '&body=' + e(t + '\n' + u) };
+    sheet.querySelectorAll('[data-net]').forEach(a => a.href = links[a.dataset.net]);
+    document.getElementById('more').style.display = navigator.share ? '' : 'none';
+    sheet.classList.add('on');
+  }
+  document.querySelectorAll('[data-share]').forEach(b => b.onclick = openSheet);
+  document.getElementById('more').onclick = async () => { try { await navigator.share({ title: 'Raffi | رفّي', text: shareText(), url: SHARE_URL }); sheet.classList.remove('on'); } catch (_) {} };
+  document.getElementById('cpy').onclick = async () => { const sp = document.querySelector('#cpy span'), old = sp.innerHTML; try { await navigator.clipboard.writeText(SHARE_URL); } catch (_) { const i = document.createElement('input'); i.value = SHARE_URL; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); } sp.innerHTML = '✓'; setTimeout(() => { sp.innerHTML = old; }, 1500); };
+  document.getElementById('shx').onclick = () => sheet.classList.remove('on');
+  sheet.onclick = e => { if (e.target === sheet) sheet.classList.remove('on'); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') sheet.classList.remove('on'); });
   document.getElementById('langBtn').onclick = () => setLang(document.documentElement.lang === 'en' ? 'ar' : 'en');
   document.querySelectorAll('[data-vl]').forEach(b => b.onclick = () => setVideo(b.dataset.vl));
   let l = 'ar'; try { l = localStorage.getItem('raffi-lang') || (/^ar/i.test(navigator.language || '') ? 'ar' : (new URLSearchParams(location.search).get('lang') || 'ar')); } catch (_) {}
