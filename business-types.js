@@ -88,6 +88,7 @@
   /* ---------- admin menu: only the pages this business needs ---------- */
   let showAll = false; try { showAll = localStorage.getItem('raffi-nav-all') === '1'; } catch (_) {}
   function applyNav(type) {
+    if (window.rfQsApply) try { window.rfQsApply(type); } catch (_) {}
     const A = window.MCAdmin, b = A && A.biz, ext = b && b.main_system === 'external';
     const hide = showAll ? [] : (NAV_HIDE[type] || []).filter(p => !(ext && POSPAGES.includes(p)));
     document.querySelectorAll('.mc-side .mc-nav[data-page]').forEach(el => { el.hidden = hide.includes(el.dataset.page); });

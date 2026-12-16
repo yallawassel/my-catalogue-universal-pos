@@ -194,11 +194,15 @@
 .rf-qs.min .full{display:none}
 .rf-qs .slim{display:none;font-weight:800}
 .rf-qs.min .slim{display:flex;flex:1;align-items:center;gap:10px;flex-wrap:wrap}
-@media(max-width:640px){.rf-qs{grid-template-columns:1fr}.rf-qs .ph{width:150px;margin:auto}}
+@media(max-width:640px){.rf-qs{grid-template-columns:1fr}.rf-qs .ph{width:150px;margin:auto}.rf-qs .wide{width:100%}}
+.rf-qs[hidden]{display:none!important}
+.rf-qs .wide{width:260px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;position:relative;cursor:pointer;box-shadow:0 20px 40px rgba(0,0,0,.35),0 0 0 2px #fbbf24}
+.rf-qs .wide img{width:100%;height:100%;object-fit:cover;display:block}
+.rf-qs .wide i{position:absolute;inset:0;margin:auto;width:52px;height:52px;border-radius:50%;background:#fbbf24;color:#16302c;display:grid;place-items:center;font-style:normal;font-size:20px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
 #qsCard.rf-flash{animation:rfFlash 1.6s ease-out 1}
 @keyframes rfFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.9)}100%{box-shadow:0 0 0 18px rgba(251,191,36,0)}}
 </style>
-<section class="mc-card rf-qs" id="rfQsDash">
+<section class="mc-card rf-qs" id="rfQsDash" hidden>
  <div class="slim"><span>⚡ Quick Shoot · <span dir="rtl">صوّر منتجاتك بتلفونك</span></span><span style="flex:1"></span><button class="btn go" type="button" data-qs-go>▶️ Start</button><button class="hide" type="button" data-qs-min="0">Show</button></div>
  <div class="full">
   <span class="b">⭐ Star feature · <span dir="rtl">الميزة الأهم</span></span>
@@ -217,6 +221,26 @@ const sound=()=>{v.muted=false;v.currentTime=0;v.play().catch(()=>{})};
 document.getElementById('rfQsPlay').onclick=sound;document.getElementById('rfQsPh').onclick=()=>{if(v.muted)sound();else{v.muted=true}};
 box.querySelectorAll('[data-qs-go]').forEach(b=>b.onclick=()=>{try{v.pause()}catch(_){}if(window.mcOpenPage)window.mcOpenPage('studio');setTimeout(()=>{const c=document.getElementById('qsCard');if(c){c.scrollIntoView({behavior:'smooth',block:'start'});c.classList.remove('rf-flash');void c.offsetWidth;c.classList.add('rf-flash')}},250)});
 try{new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!box.classList.contains('min'))v.play().catch(()=>{});else v.pause()}),{threshold:.3}).observe(v)}catch(_){}})();</script>
+<section class="mc-card rf-qs" id="rfGenDash" hidden>
+ <div class="slim"><span>🎬 Watch how Raffi works · <span dir="rtl">شوف كيف بيشتغل رفّي</span></span><span style="flex:1"></span><button class="btn go" type="button" data-gen-watch>▶️ Watch</button><button class="hide" type="button" data-gen-min="0">Show</button></div>
+ <div class="full">
+  <span class="b">🎬 Start here · <span dir="rtl">ابدأ من هون</span></span>
+  <h3>Watch how Raffi works — in 2 minutes</h3>
+  <p class="ar" dir="rtl">شوف كيف تزيد منتجاتك، تختار شكل الكتالوج، وتستقبل الطلبيات.</p>
+  <ol><li><b>1</b>Add your products &amp; photos</li><li><b>2</b>Pick your catalogue design</li><li><b>3</b>Share your link &amp; take orders</li></ol>
+  <div class="acts"><button class="btn go" type="button" data-gen-watch>▶️ Watch the video</button><button class="btn ghost2" type="button" data-page="product">＋ Add a product</button><button class="hide" type="button" data-gen-min="1">Hide</button></div>
+ </div>
+ <div class="full"><div class="wide" data-gen-watch title="Watch"><img src="media/raffi-walkthrough.jpg" alt="" loading="lazy"><i>▶</i></div></div>
+</section>
+<script>(()=>{const qs=document.getElementById('rfQsDash'),gen=document.getElementById('rfGenDash');if(!qs||!gen)return;
+const QS_TYPES=['','other','minimarket','supermarket','wholesale','electronics','beauty','perfume'];
+const qv=document.getElementById('rfQsVid');
+window.rfQsApply=type=>{const t=type||'';const useQs=QS_TYPES.includes(t)||!(window.MCBizTypes&&window.MCBizTypes[t]);qs.hidden=!useQs;gen.hidden=useQs;if(!useQs)try{qv.pause()}catch(_){}};
+const setMin=m=>{gen.classList.toggle('min',m);try{localStorage.setItem('rf-gen-min',m?'1':'0')}catch(_){}};
+try{if(localStorage.getItem('rf-gen-min')==='1')gen.classList.add('min')}catch(_){}
+gen.querySelectorAll('[data-gen-min]').forEach(b=>b.onclick=()=>setMin(b.dataset.genMin==='1'));
+gen.querySelectorAll('[data-gen-watch]').forEach(b=>b.onclick=()=>{const h=document.getElementById('mcHowTo');if(h)h.click()});
+const A=window.MCAdmin;if(A&&A.biz)window.rfQsApply(A.biz.business_type);})();</script>
 <div id="mcAlertsDash" style="margin:14px 0"></div><section class="mc-card" id="mcShareDash" style="margin:14px 0;background:linear-gradient(135deg,#ecfeff,#fef3c7)"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between"><div><h3 style="margin:0 0 4px">📣 Share your catalogue</h3><p class="hint" style="margin:0">Instagram, Facebook, TikTok, WhatsApp status — ready story &amp; post images with your logo, prices and a QR code, plus a QR poster for your shop.</p></div><button class="btn" type="button" id="mcShareOpen" style="white-space:nowrap">📤 Share the catalogue</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><input id="mcShareFind" list="mcShareList" placeholder="📸 Make a story for a product — type its name" style="flex:1;min-width:220px"><datalist id="mcShareList"></datalist><button class="btn ghost" type="button" id="mcShareProduct">Make it</button></div></section>
    <div class="mc-kpis" id="mcKpis"></div>
    <section class="mc-card" id="productGettingStarted" style="margin-bottom:20px;background:var(--grad-soft)">
