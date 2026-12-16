@@ -199,7 +199,7 @@
 .rf-qs .wide{width:260px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;position:relative;cursor:pointer;box-shadow:0 20px 40px rgba(0,0,0,.35),0 0 0 2px #fbbf24}
 .rf-qs .wide img{width:100%;height:100%;object-fit:cover;display:block}
 .rf-qs .wide i{position:absolute;inset:0;margin:auto;width:52px;height:52px;border-radius:50%;background:#fbbf24;color:#16302c;display:grid;place-items:center;font-style:normal;font-size:20px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
-#qsCard.rf-flash{animation:rfFlash 1.6s ease-out 1}
+#qsCard.rf-flash,#poAdmin .rf-flash{animation:rfFlash 1.6s ease-out 1}
 @keyframes rfFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.9)}100%{box-shadow:0 0 0 18px rgba(251,191,36,0)}}
 </style>
 <section class="mc-card rf-qs" id="rfQsDash" hidden>
@@ -235,12 +235,32 @@ try{new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!box.classL
 <script>(()=>{const qs=document.getElementById('rfQsDash'),gen=document.getElementById('rfGenDash');if(!qs||!gen)return;
 const QS_TYPES=['','other','minimarket','supermarket','wholesale','electronics','beauty','perfume'];
 const qv=document.getElementById('rfQsVid');
-window.rfQsApply=type=>{const t=type||'';const useQs=QS_TYPES.includes(t)||!(window.MCBizTypes&&window.MCBizTypes[t]);qs.hidden=!useQs;gen.hidden=useQs;if(!useQs)try{qv.pause()}catch(_){}};
+const PO_TYPES=['restaurant','catering','bakery','sweets','handmade','gifts','florist'];
+window.rfQsApply=type=>{const t=type||'';const po=document.getElementById('rfPoDash');const usePo=!!po&&PO_TYPES.includes(t);const useQs=!usePo&&(QS_TYPES.includes(t)||!(window.MCBizTypes&&window.MCBizTypes[t]));qs.hidden=!useQs;gen.hidden=useQs||usePo;if(po){po.hidden=!usePo;const A=window.MCAdmin,on=!!(A&&A.biz&&A.biz.preorder_settings&&A.biz.preorder_settings.enabled),g=document.getElementById('rfPoGo');if(g)g.textContent=on?'⚙️ Pre-order settings':'⚙️ Turn on pre-orders';if(!usePo)try{document.getElementById('rfPoVid').pause()}catch(_){}}if(!useQs)try{qv.pause()}catch(_){}};
 const setMin=m=>{gen.classList.toggle('min',m);try{localStorage.setItem('rf-gen-min',m?'1':'0')}catch(_){}};
 try{if(localStorage.getItem('rf-gen-min')==='1')gen.classList.add('min')}catch(_){}
 gen.querySelectorAll('[data-gen-min]').forEach(b=>b.onclick=()=>setMin(b.dataset.genMin==='1'));
 gen.querySelectorAll('[data-gen-watch]').forEach(b=>b.onclick=()=>{const h=document.getElementById('mcHowTo');if(h)h.click()});
 const A=window.MCAdmin;if(A&&A.biz)window.rfQsApply(A.biz.business_type);})();</script>
+<section class="mc-card rf-qs" id="rfPoDash" hidden>
+ <div class="slim"><span>📅 Pre-orders &amp; deposit · <span dir="rtl">طلبات مسبقة وعربون</span></span><span style="flex:1"></span><button class="btn go" type="button" data-po-go>⚙️ Open</button><button class="hide" type="button" data-po-min="0">Show</button></div>
+ <div class="full">
+  <span class="b">⭐ Made for you · <span dir="rtl">الميزة الأهم لمصلحتك</span></span>
+  <h3>📅 Pre-orders &amp; deposit — bookings by date</h3>
+  <p class="ar" dir="rtl">الزبون بيختار التاريخ والمناسبة، بيشوف العربون، وبتوصلك الطلبية مرتّبة. واليوم اللي بيمتلي بيتسكّر لحالو.</p>
+  <ol><li><b>1</b>Customer picks the date &amp; occasion</li><li><b>2</b>Deposit worked out for you</li><li><b>3</b>Full days close by themselves</li></ol>
+  <div class="acts"><button class="btn go" type="button" data-po-go id="rfPoGo">⚙️ Turn on pre-orders</button><button class="btn ghost2" type="button" id="rfPoPlay">🎬 Watch how (30s)</button><button class="hide" type="button" data-po-min="1">Hide</button></div>
+ </div>
+ <div class="full"><div class="ph" id="rfPoPh" title="Play with sound"><video id="rfPoVid" muted loop playsinline preload="metadata" poster="media/raffi-preorders.jpg" src="media/raffi-preorders.mp4"></video></div></div>
+</section>
+<script>(()=>{const box=document.getElementById('rfPoDash');if(!box)return;const v=document.getElementById('rfPoVid');
+const setMin=m=>{box.classList.toggle('min',m);try{localStorage.setItem('rf-po-min',m?'1':'0')}catch(_){}if(m)try{v.pause()}catch(_){}};
+try{if(localStorage.getItem('rf-po-min')==='1')box.classList.add('min')}catch(_){}
+box.querySelectorAll('[data-po-min]').forEach(b=>b.onclick=()=>setMin(b.dataset.poMin==='1'));
+const sound=()=>{v.muted=false;v.currentTime=0;v.play().catch(()=>{})};
+document.getElementById('rfPoPlay').onclick=sound;document.getElementById('rfPoPh').onclick=()=>{if(v.muted)sound();else v.muted=true};
+box.querySelectorAll('[data-po-go]').forEach(b=>b.onclick=()=>{try{v.pause()}catch(_){}if(window.mcOpenPage)window.mcOpenPage('shop');let n=0;const find=()=>{const c=document.getElementById('poAdmin');if(c&&c.firstElementChild){c.scrollIntoView({behavior:'smooth',block:'start'});const k=c.firstElementChild;k.classList.remove('rf-flash');void k.offsetWidth;k.classList.add('rf-flash')}else if(n++<20)setTimeout(find,150)};setTimeout(find,250)});
+try{new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!box.classList.contains('min'))v.play().catch(()=>{});else v.pause()}),{threshold:.3}).observe(v)}catch(_){}})();</script>
 <div id="mcAlertsDash" style="margin:14px 0"></div><section class="mc-card" id="mcShareDash" style="margin:14px 0;background:linear-gradient(135deg,#ecfeff,#fef3c7)"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between"><div><h3 style="margin:0 0 4px">📣 Share your catalogue</h3><p class="hint" style="margin:0">Instagram, Facebook, TikTok, WhatsApp status — ready story &amp; post images with your logo, prices and a QR code, plus a QR poster for your shop.</p></div><button class="btn" type="button" id="mcShareOpen" style="white-space:nowrap">📤 Share the catalogue</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><input id="mcShareFind" list="mcShareList" placeholder="📸 Make a story for a product — type its name" style="flex:1;min-width:220px"><datalist id="mcShareList"></datalist><button class="btn ghost" type="button" id="mcShareProduct">Make it</button></div></section>
    <div class="mc-kpis" id="mcKpis"></div>
    <section class="mc-card" id="productGettingStarted" style="margin-bottom:20px;background:var(--grad-soft)">

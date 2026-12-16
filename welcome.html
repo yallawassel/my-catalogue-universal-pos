@@ -99,6 +99,13 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
 .qpf video{width:100%;height:100%;object-fit:cover;border-radius:32px;display:block;background:#0b2725}
 @media(max-width:900px){.qsg{grid-template-columns:1fr}.qsx h2{font-size:30px}}
 @media(max-width:560px){.qsx{padding:44px 0}.qsx h2{font-size:26px}.qsx .qsp{font-size:16px}.qpf{width:250px;border-radius:38px}.qpf video{border-radius:29px}}
+.pox{background:linear-gradient(160deg,#3b0a23 0%,#9d174d 55%,#d97706 100%)}
+.pox:before{inset-inline-end:auto;inset-inline-start:-120px}
+.pox .qpf{box-shadow:0 40px 80px rgba(0,0,0,.45),0 0 0 3px #fbbf24}
+.pox .qsg{grid-template-columns:.9fr 1.1fr}
+.pwho{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.pwho span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px}
+@media(max-width:900px){.pox .qsg{grid-template-columns:1fr}.pox .qsv{order:2}}
 </style>
 </head>
 <body>
@@ -118,6 +125,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     <div class="cta"><a class="btn amber" href="admin.html?signup=1" data-t="start2">جرّب رفّي ←</a><a class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.4)" href="#how" data-t="see">شوف كيف بيشتغل</a></div>
     <div class="tick"><span data-t="t1">✓ بلا برامج تنزّلها</span><span data-t="t2">✓ بيشتغل على أي موبايل</span><span data-t="t3">✓ عربي وإنكليزي</span></div>
     <a href="#quick-shoot" style="display:inline-flex;align-items:center;gap:8px;margin-top:16px;background:rgba(251,191,36,.16);border:1.5px solid #fbbf24;color:#fde68a;border-radius:99px;padding:7px 14px;font-weight:800;text-decoration:none" data-t="qsl">⚡ جديد: Quick Shoot، صوّر منتجاتك بتلفونك ↓</a>
+    <a href="#pre-orders" style="display:inline-flex;align-items:center;gap:8px;margin-top:10px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.5);color:#fff;border-radius:99px;padding:7px 14px;font-weight:800;text-decoration:none" data-t="pol">📅 للمطاعم والكيترينغ: طلبات مسبقة مع عربون ↓</a>
   </div>
   <div>
   <div class="stage">
@@ -145,6 +153,23 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   </div>
   <div class="qsv"><div class="qpf"><video id="qsVid" muted loop playsinline preload="metadata" poster="media/raffi-quick-shoot.jpg" src="media/raffi-quick-shoot.mp4"></video>
     <button class="snd" type="button" id="qsSnd">🔊 <span data-t="snd2">اسمع الفيديو</span></button></div></div>
+</div></section>
+
+<section class="qsx pox" id="pre-orders"><div class="wrap qsg">
+  <div class="qsv"><div class="qpf"><video id="poVid" muted loop playsinline preload="metadata" poster="media/raffi-preorders.jpg" src="media/raffi-preorders.mp4"></video>
+    <button class="snd" type="button" id="poSnd">🔊 <span data-t="snd3">اسمع الفيديو</span></button></div></div>
+  <div>
+    <span class="qsb" data-t="pob">📅 للمطاعم والكيترينغ والحلو والشغل اليدوي</span>
+    <h2 data-t="poh">طلبات مسبقة <em>مع عربون</em></h2>
+    <div class="pwho"><span data-t="pw1">🍽️ مطاعم</span><span data-t="pw2">🥂 كيترينغ ومناسبات</span><span data-t="pw3">🍫 حلو وشوكولا</span><span data-t="pw4">🥐 أفران وكافيه</span><span data-t="pw5">🕯️ شغل يدوي</span><span data-t="pw6">🎁 هدايا</span><span data-t="pw7">💐 ورد</span></div>
+    <p class="qsp" data-t="pop">الزبون بيختار التاريخ والمناسبة من الكتالوج، بيشوف العربون وكيف يدفعو، والطلبية بتوصلك عالواتساب وبتنحفظ مرتّبة. واليوم اللي بيمتلي بيتسكّر لحالو.</p>
+    <ol class="qss">
+      <li><b>1</b><span data-t="po1">الزبون بيختار التاريخ والساعة والمناسبة</span></li>
+      <li><b>2</b><span data-t="po2">العربون بينحسب لحالو، والباقي عند الاستلام</span></li>
+      <li><b>3</b><span data-t="po3">بتحدّد كم طلبية باليوم، والأيام المسكّرة</span></li>
+    </ol>
+    <div class="cta"><a class="btn amber" href="admin.html?signup=1" data-t="poc">جرّبها ببلاش ١٤ يوم ←</a></div>
+  </div>
 </div></section>
 
 <section><div class="wrap">
@@ -217,7 +242,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     wh:'Made for every shop', wl:'Corner shops, supermarkets, wholesale, catering, electrical, dollar stores, clothing and restaurants.',
     w1:'🏪 Corner shop', w2:'🛒 Supermarket', w3:'📦 Wholesale', w4:'🍽️ Catering & food', w5:'💡 Electrical', w6:'💵 Dollar stores', w7:'👕 Clothing',
     sh:'Online in 3 steps', sl:'No developer, no hassle.', s1h:'Sign up', s1p:'With email or Google, in a minute.', s2h:'Add your products', s2p:'One by one, or all at once from Excel or your system.', s3h:'Share the link', s3p:'On WhatsApp and Instagram, and start taking orders.',
-    share:'Share', snd:'Play with sound', qsb:'⭐ Raffi’s star feature', qsh:'⚡ Quick Shoot: photograph every product <em>with your phone</em>', qsp:'Hundreds of products with no photos? Import names and prices from Excel or your system, then scan the barcode and snap. The background is removed by itself and the photo is saved to your catalogue. No studio, no photographer.', qs1:'Import your products from Excel or your system in one tap', qs2:'Scan the barcode… and the product pops up', qs3:'Snap, background removed, Save and next', qsc:'Try it free for 14 days →', qsl:'⚡ New: Quick Shoot, photograph your products with your phone ↓', snd2:'Play with sound', vsh:'Share the video', hh:'🎬 Want to see how to use it?', hl:'A short video that walks you through Raffi step by step.', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
+    share:'Share', snd:'Play with sound', qsb:'⭐ Raffi’s star feature', qsh:'⚡ Quick Shoot: photograph every product <em>with your phone</em>', qsp:'Hundreds of products with no photos? Import names and prices from Excel or your system, then scan the barcode and snap. The background is removed by itself and the photo is saved to your catalogue. No studio, no photographer.', qs1:'Import your products from Excel or your system in one tap', qs2:'Scan the barcode… and the product pops up', qs3:'Snap, background removed, Save and next', qsc:'Try it free for 14 days →', qsl:'⚡ New: Quick Shoot, photograph your products with your phone ↓', snd2:'Play with sound', snd3:'Play with sound', pob:'📅 For restaurants, catering, sweets & handmade', poh:'Pre-orders <em>with a deposit</em>', pw1:'🍽️ Restaurants', pw2:'🥂 Catering & events', pw3:'🍫 Sweets & chocolate', pw4:'🥐 Bakeries & cafés', pw5:'🕯️ Handmade', pw6:'🎁 Gifts', pw7:'💐 Flowers', pop:'Customers pick the date and the occasion right in your catalogue, see the deposit and how to pay it, and the order reaches you on WhatsApp, saved and organised. A day that fills up closes by itself.', po1:'The customer picks the date, time and occasion', po2:'The deposit is worked out for you; the rest is paid on delivery', po3:'You set how many orders per day, and your closed days', poc:'Try it free for 14 days →', pol:'📅 Restaurants & catering: pre-orders with a deposit ↓', vsh:'Share the video', hh:'🎬 Want to see how to use it?', hl:'A short video that walks you through Raffi step by step.', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
   const AR = {}; document.querySelectorAll('[data-t]').forEach(e => AR[e.dataset.t] = e.innerHTML);
   const vid = document.getElementById('vid');
   function setVideo(l) { document.querySelectorAll('[data-vl]').forEach(b => b.classList.toggle('on', b.dataset.vl === l)); const s = 'media/raffi-walkthrough-' + l + '.mp4'; if (!vid.src.endsWith(s)) { const play = !vid.paused; vid.src = s; if (play) vid.play().catch(() => {}); } }
@@ -250,6 +275,9 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   const qv = document.getElementById('qsVid'), qsnd = document.getElementById('qsSnd');
   qsnd.onclick = () => { const en = document.documentElement.lang === 'en'; if (qv.muted) { qv.muted = false; qv.currentTime = 0; qv.play().catch(() => {}); qsnd.classList.add('on'); qsnd.innerHTML = '🔇'; } else { qv.muted = true; qsnd.classList.remove('on'); qsnd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
   try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) qv.play().catch(() => {}); else qv.pause(); }), { threshold: .3 }).observe(qv); } catch (_) {}
+  const pv = document.getElementById('poVid'), psnd = document.getElementById('poSnd');
+  psnd.onclick = () => { const en = document.documentElement.lang === 'en'; if (pv.muted) { pv.muted = false; pv.currentTime = 0; pv.play().catch(() => {}); psnd.classList.add('on'); psnd.innerHTML = '🔇'; } else { pv.muted = true; psnd.classList.remove('on'); psnd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
+  try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) pv.play().catch(() => {}); else pv.pause(); }), { threshold: .3 }).observe(pv); } catch (_) {}
   document.getElementById('vshare').onclick = async () => {
     try { const r = await fetch('media/raffi-promo.mp4?v=2'); const f = new File([await r.blob()], 'raffi.mp4', { type: 'video/mp4' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: shareText() + ' ' + SHARE_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
