@@ -90,8 +90,11 @@
   P.isManager = () => !P.cashier || P.cashier.role === 'manager';
   // what this cashier may do (managers and the owner may do everything)
   const PERM_DEFAULT = { discount: true, credit: true, wholesale: true };
+  // cost prices, purchases (they show costs) and profit reports are for the owner and managers only
+  const MANAGER_ONLY = ['see_cost', 'purchases', 'reports'];
   P.can = key => {
     if (P.isManager()) return true;
+    if (MANAGER_ONLY.includes(key)) return false;
     const c = (P.cashiers || []).find(x => x.id === P.cashier.id), p = (c && c.perms) || {};
     return key in p ? !!p[key] : !!PERM_DEFAULT[key];
   };

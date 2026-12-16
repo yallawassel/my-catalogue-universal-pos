@@ -327,8 +327,9 @@
   const PERMS = [
     ['discount', 'Give discounts (up to 20%)', true], ['big_discount', 'Give discounts above 20%', false], ['change_price', 'Lower the price of an item', false],
     ['return', 'Make returns without a manager PIN', false], ['credit', 'Sell on account (customer debt)', true], ['wholesale', 'Use wholesale prices', true],
-    ['cash', 'Cash & expenses (cash in/out, expenses)', false], ['items', 'Items & stock (edit items, change stock)', false], ['see_cost', 'See cost prices and stock value', false],
-    ['stocktake', 'Do a stock count (stocktake)', false], ['purchases', 'Suppliers & purchases', false], ['reports', 'Reports (sales, profit)', false]];
+    ['cash', 'Cash & expenses (cash in/out, expenses)', false], ['items', 'Items & stock (edit items, change stock)', false],
+    ['stocktake', 'Do a stock count (stocktake)', false]];
+  // cost prices, suppliers & purchases and profit reports are always for the owner and managers only (see P.can)
   function editPerms(c) {
     const cur = c.perms || {};
     const b = P.modal('What ' + c.name + ' can do', `<p class="muted small">Managers can do everything. These switches are for this cashier only.</p>

@@ -40,7 +40,7 @@ const ST=['new','confirmed','preparing','ready','out_for_delivery','delivered'],
 const T=s=>lang==='ar'?(AR[s]||s):s;let order=null,prods={};
 async function load(){if(!id||!tok)return;const r=await sb.rpc('mc_saas_track_order',{p_order_id:id,p_token:tok});order=r.data||null;if(!order)return;
  const ids=[...new Set((order.items||[]).map(x=>x.product_id).filter(Boolean))];
- if(ids.length){try{const p=await sb.from('mc_saas_products').select('id,name,name_ar,image,images,barcode,sku').in('id',ids);(p.data||[]).forEach(x=>prods[x.id]=x)}catch(_){}}}
+ if(ids.length){try{const p=await sb.from('mc_saas_products_public').select('id,name,name_ar,image,images,barcode,sku').in('id',ids);(p.data||[]).forEach(x=>prods[x.id]=x)}catch(_){}}}
 const photo=p=>{if(!p)return'';if(p.image)return p.image;const a=Array.isArray(p.images)?p.images:[];const f=a.find(Boolean);return typeof f==='string'?f:(f&&f.url)||''};
 function draw(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
  if(!order){$('app').innerHTML=`<div class="card bad">${T('Order not found. Check the link you received.')}</div>`;return}
