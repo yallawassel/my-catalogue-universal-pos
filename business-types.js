@@ -120,6 +120,7 @@
       card.innerHTML = `<label for="btSelect"><b>Type of business</b></label><select id="btSelect"></select><p class="hint">Shows only the product fields and menu pages your business needs, and suggests the catalogue design that fits it. Nothing is deleted — choose “Other” to see everything again.</p>
         <div id="btTpl" class="bt-tpl" hidden></div>
         <label class="sh-check" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="btShowAll" style="width:auto"> Show every page in the menu anyway</label>`;
+      anchor.insertAdjacentElement('afterend', card); // must be on the page before the $() lookups below
       $('btShowAll').addEventListener('change', () => { showAll = $('btShowAll').checked; try { localStorage.setItem('raffi-nav-all', showAll ? '1' : '0'); } catch (_) {} applyNav(current); });
       $('btTpl').addEventListener('click', async e => {
         const go = e.target.closest('[data-use-tpl]'); if (!go) return;
@@ -131,7 +132,6 @@
         b.catalogue_template = key; b.primary_color = col; tplOffer(b);
         (A.setStatus || (() => {}))('🎨 Your catalogue now uses the “' + MCTemplates.get(key).name + '” design. You can fine-tune it in Storefront design.');
       });
-      anchor.insertAdjacentElement('afterend', card);
       $('btSelect').addEventListener('change', async () => {
         const v = $('btSelect').value, A = window.MCAdmin, biz = A && A.biz; if (!biz) return;
         const r = await MC.sb.rpc('mc_saas_set_business_type', { p_business_id: biz.id, p_type: v });
