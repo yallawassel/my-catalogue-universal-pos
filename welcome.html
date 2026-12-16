@@ -85,6 +85,20 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
 @media(max-width:900px){.fb.a{inset-inline-start:calc(50% + 100px)}.fb.b{inset-inline-end:calc(50% + 100px)}.fb.c{inset-inline-start:calc(50% + 96px)}}
 @media(max-width:560px){.pf{width:250px;border-radius:38px}.pf video{border-radius:29px}.fb{font-size:12px;padding:8px 10px}.fb i{font-size:16px}.fb small{display:none}.fb.a,.fb.b,.fb.c{inset-inline-start:auto;inset-inline-end:auto}.fb.a{left:6px;top:7%}.fb.b{right:6px;top:48%}.fb.c{left:8px;bottom:18%}}
 @media(prefers-reduced-motion:reduce){.fb,.snd,.stage:before{animation:none}}
+.qsx{position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,#0b2725 0%,#0f766e 62%,#14b8a6 100%);padding:62px 0}
+.qsx:before{content:"";position:absolute;width:560px;height:560px;border-radius:50%;inset-inline-end:-120px;top:-140px;background:radial-gradient(circle,rgba(251,191,36,.35),rgba(251,191,36,0) 65%);pointer-events:none}
+.qsg{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.qsb{display:inline-flex;align-items:center;gap:6px;background:#fbbf24;color:#16302c;font-weight:800;border-radius:99px;padding:6px 14px;font-size:14px;box-shadow:0 0 0 6px rgba(251,191,36,.2)}
+.qsx h2{color:#fff;text-align:start;font-size:38px;line-height:1.2;margin:16px 0 10px}.qsx h2 em{font-style:normal;color:#fde68a}
+.qsx .qsp{opacity:.93;font-size:18px;margin:0 0 20px;max-width:560px}
+.qss{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px;max-width:560px}
+.qss li{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 14px;font-weight:700}
+.qss b{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#fbbf24;color:#16302c}
+.qsv{display:flex;justify-content:center}
+.qpf{position:relative;width:290px;aspect-ratio:9/16;background:#0a0a0a;border-radius:42px;padding:10px;box-shadow:0 40px 80px rgba(0,0,0,.45),0 0 0 3px #fbbf24}
+.qpf video{width:100%;height:100%;object-fit:cover;border-radius:32px;display:block;background:#0b2725}
+@media(max-width:900px){.qsg{grid-template-columns:1fr}.qsx h2{font-size:30px}}
+@media(max-width:560px){.qsx{padding:44px 0}.qsx h2{font-size:26px}.qsx .qsp{font-size:16px}.qpf{width:250px;border-radius:38px}.qpf video{border-radius:29px}}
 </style>
 </head>
 <body>
@@ -103,6 +117,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     <p data-t="sub">كتالوج على الموبايل، طلبيات بترنّ عندك فوراً، نقطة بيع، مخزون ودفتر ديون — كلّه بتطبيق واحد، بالعربي والإنكليزي.</p>
     <div class="cta"><a class="btn amber" href="admin.html?signup=1" data-t="start2">جرّب رفّي ←</a><a class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.4)" href="#how" data-t="see">شوف كيف بيشتغل</a></div>
     <div class="tick"><span data-t="t1">✓ بلا برامج تنزّلها</span><span data-t="t2">✓ بيشتغل على أي موبايل</span><span data-t="t3">✓ عربي وإنكليزي</span></div>
+    <a href="#quick-shoot" style="display:inline-flex;align-items:center;gap:8px;margin-top:16px;background:rgba(251,191,36,.16);border:1.5px solid #fbbf24;color:#fde68a;border-radius:99px;padding:7px 14px;font-weight:800;text-decoration:none" data-t="qsl">⚡ جديد: Quick Shoot، صوّر منتجاتك بتلفونك ↓</a>
   </div>
   <div>
   <div class="stage">
@@ -115,6 +130,22 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   <div class="vshare"><button type="button" id="vshare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="vsh">شارك الفيديو</span></button></div>
   </div>
 </div></div>
+
+<section class="qsx" id="quick-shoot"><div class="wrap qsg">
+  <div>
+    <span class="qsb" data-t="qsb">⭐ الميزة الأهم برفّي</span>
+    <h2 data-t="qsh">⚡ Quick Shoot: صوّر كل منتجاتك <em>بتلفونك</em></h2>
+    <p class="qsp" data-t="qsp">عندك مئات المنتجات بلا صور؟ نزّل الأسامي والأسعار من الإكسل أو من برنامجك، وبعدين امسح الباركود وصوّر. الخلفية بتنشال لحالها والصورة بتنحفظ عالكتالوج. بلا استوديو وبلا مصوّر.</p>
+    <ol class="qss">
+      <li><b>1</b><span data-t="qs1">نزّل منتجاتك من Excel أو من برنامجك بكبسة</span></li>
+      <li><b>2</b><span data-t="qs2">امسح الباركود… وبيطلع المنتج لحالو</span></li>
+      <li><b>3</b><span data-t="qs3">صوّر، الخلفية بتنشال، Save والتالي</span></li>
+    </ol>
+    <div class="cta"><a class="btn amber" href="admin.html?signup=1" data-t="qsc">جرّبها ببلاش ١٤ يوم ←</a></div>
+  </div>
+  <div class="qsv"><div class="qpf"><video id="qsVid" muted loop playsinline preload="metadata" poster="media/raffi-quick-shoot.jpg" src="media/raffi-quick-shoot.mp4"></video>
+    <button class="snd" type="button" id="qsSnd">🔊 <span data-t="snd2">اسمع الفيديو</span></button></div></div>
+</div></section>
 
 <section><div class="wrap">
   <h2 data-t="fh">كل يللي بيحتاجو محلّك</h2>
@@ -186,7 +217,7 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
     wh:'Made for every shop', wl:'Corner shops, supermarkets, wholesale, catering, electrical, dollar stores, clothing and restaurants.',
     w1:'🏪 Corner shop', w2:'🛒 Supermarket', w3:'📦 Wholesale', w4:'🍽️ Catering & food', w5:'💡 Electrical', w6:'💵 Dollar stores', w7:'👕 Clothing',
     sh:'Online in 3 steps', sl:'No developer, no hassle.', s1h:'Sign up', s1p:'With email or Google, in a minute.', s2h:'Add your products', s2p:'One by one, or all at once from Excel or your system.', s3h:'Share the link', s3p:'On WhatsApp and Instagram, and start taking orders.',
-    share:'Share', snd:'Play with sound', vsh:'Share the video', hh:'🎬 Want to see how to use it?', hl:'A short video that walks you through Raffi step by step.', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
+    share:'Share', snd:'Play with sound', qsb:'⭐ Raffi’s star feature', qsh:'⚡ Quick Shoot: photograph every product <em>with your phone</em>', qsp:'Hundreds of products with no photos? Import names and prices from Excel or your system, then scan the barcode and snap. The background is removed by itself and the photo is saved to your catalogue. No studio, no photographer.', qs1:'Import your products from Excel or your system in one tap', qs2:'Scan the barcode… and the product pops up', qs3:'Snap, background removed, Save and next', qsc:'Try it free for 14 days →', qsl:'⚡ New: Quick Shoot, photograph your products with your phone ↓', snd2:'Play with sound', vsh:'Share the video', hh:'🎬 Want to see how to use it?', hl:'A short video that walks you through Raffi step by step.', share2:'Share Raffi with a shop owner', shh:'Share Raffi', shl:'Send it to a shop owner who could use it.', copy:'Copy link', more:'Other app', close:'Close', dm:'👀 Want to see a real catalogue running on Raffi?', dmb:'Open a live example', ch:'Ready to put your shop online?', cp:'Sign up today and try Raffi on your shop.', start3:'Try Raffi →' };
   const AR = {}; document.querySelectorAll('[data-t]').forEach(e => AR[e.dataset.t] = e.innerHTML);
   const vid = document.getElementById('vid');
   function setVideo(l) { document.querySelectorAll('[data-vl]').forEach(b => b.classList.toggle('on', b.dataset.vl === l)); const s = 'media/raffi-walkthrough-' + l + '.mp4'; if (!vid.src.endsWith(s)) { const play = !vid.paused; vid.src = s; if (play) vid.play().catch(() => {}); } }
@@ -216,6 +247,9 @@ footer{padding:28px 0 40px;color:#627a76;font-size:14px;text-align:center}
   const promo = document.getElementById('promo'), snd = document.getElementById('snd');
   snd.onclick = () => { const en = document.documentElement.lang === 'en'; if (promo.muted) { promo.muted = false; promo.currentTime = 0; promo.play(); snd.classList.add('on'); snd.innerHTML = '🔇'; } else { promo.muted = true; snd.classList.remove('on'); snd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
   try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) promo.play().catch(() => {}); else promo.pause(); }), { threshold: .25 }).observe(promo); } catch (_) {}
+  const qv = document.getElementById('qsVid'), qsnd = document.getElementById('qsSnd');
+  qsnd.onclick = () => { const en = document.documentElement.lang === 'en'; if (qv.muted) { qv.muted = false; qv.currentTime = 0; qv.play().catch(() => {}); qsnd.classList.add('on'); qsnd.innerHTML = '🔇'; } else { qv.muted = true; qsnd.classList.remove('on'); qsnd.innerHTML = '🔊 <span>' + (en ? 'Play with sound' : 'اسمع الفيديو') + '</span>'; } };
+  try { new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) qv.play().catch(() => {}); else qv.pause(); }), { threshold: .3 }).observe(qv); } catch (_) {}
   document.getElementById('vshare').onclick = async () => {
     try { const r = await fetch('media/raffi-promo.mp4?v=2'); const f = new File([await r.blob()], 'raffi.mp4', { type: 'video/mp4' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: shareText() + ' ' + SHARE_URL }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
