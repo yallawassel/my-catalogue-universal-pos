@@ -11,7 +11,7 @@ $ledgerCode = @'
 <#  Raffi - client accounts and invoice history (READ-ONLY).
     .\ClientLedger.ps1 -Check    # reads and compares only. Nothing leaves this PC.
     .\ClientLedger.ps1 -Send     # sends new and changed records to the shop's private Raffi admin.
-    Only SELECT queries run here. Cost prices and suppliers are never read. #>
+    Only SELECT queries run here. Supplier balances and movements are read; purchase invoice items and cost prices are not. #>
 param([switch]$Check, [switch]$Send, [string]$Config = 'config.json')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -42,8 +42,10 @@ function Get-Books {
 }
 function Get-Ledger {
   $client = "CAST({0}.MasterAccountID AS varchar(20)) LIKE '411%'"
+  # 411 = clients, 40 = suppliers (accounts and movements only)
+  $party = "(CAST({0}.MasterAccountID AS varchar(20)) LIKE '411%' OR CAST({0}.MasterAccountID AS varchar(20)) LIKE '40%')"
   $acc = [ordered]@{}; $invs = [ordered]@{}; $ents = [ordered]@{}
-  Read-Rows $script:book ("SELECT a.MasterAccountID, a.MasterAccountName, a.Cel1, a.Cel2, a.Tel1, a.Tel2, a.Adresse, a.BalanceAccountUSD FROM dbo.VMasterAccount a WHERE " + ($client -f 'a')) { param($r)
+  Read-Rows $script:book ("SELECT a.MasterAccountID, a.MasterAccountName, a.Cel1, a.Cel2, a.Tel1, a.Tel2, a.Adresse, a.BalanceAccountUSD FROM dbo.VMasterAccount a WHERE " + ($party -f 'a')) { param($r)
     $ph = @((T $r['Cel1']), (T $r['Cel2']), (T $r['Tel1']), (T $r['Tel2'])) | Where-Object { $_ } | Select-Object -Unique
     $id = T $r['MasterAccountID']
     $acc["a:$id"] = [ordered]@{ id = $id; name = T $r['MasterAccountName']; phone = (@($ph) -join ' / '); address = T $r['Adresse']; balance = N $r['BalanceAccountUSD']; last_invoice = ''; last_payment = '' } }
@@ -58,11 +60,14 @@ function Get-Ledger {
     $nm = T $r['DetailItemName']; if (-not $nm) { $nm = T $r['ItemName'] }; $un = T $r['BarcodeUnitFileName']; if (-not $un) { $un = T $r['UnitFileName'] }
     [void]$o.lines.Add([ordered]@{ n = $nm; u = $un; q = [math]::Abs((N $r['QtyOut']) - (N $r['QtyIn'])); p = [math]::Round((N $r['Price']) * $o.f, 4); d = N $r['Discompte']; t = [math]::Round((N $r['TotalRow']) * $o.f, 4) }) }
   foreach ($o in $invs.Values) { $o.Remove('f'); $a = $acc['a:' + $o.account]; if ($a -and $o.type -eq 'B' -and $o.date -gt $a.last_invoice) { $a.last_invoice = $o.date } }
-  Read-Rows $script:book ("SELECT j.RowNB, j.JournalID, j.JournalType, k.JournalTypeName, j.JournalDate, j.JournalDesc, j.DebitAmountUSD, j.CreditAmountUSD, j.MasterAccountID FROM dbo.JournalDetail j LEFT JOIN dbo.JournalKind k ON k.JournalType = j.JournalType WHERE j.JournalDate IS NOT NULL AND " + ($client -f 'j')) { param($r)
+  Read-Rows $script:book ("SELECT j.RowNB, j.JournalID, j.JournalType, k.JournalTypeName, j.JournalDate, j.JournalDesc, j.DebitAmountUSD, j.CreditAmountUSD, j.MasterAccountID FROM dbo.JournalDetail j LEFT JOIN dbo.JournalKind k ON k.JournalType = j.JournalType WHERE j.JournalDate IS NOT NULL AND " + ($party -f 'j')) { param($r)
     $key = 'e:' + (T $r['JournalType']) + ':' + (T $r['JournalID']) + ':' + (T $r['RowNB'])
     $e = [ordered]@{ type = T $r['JournalType']; id = [int]$r['JournalID']; row = [int]$r['RowNB']; type_name = T $r['JournalTypeName']; date = D $r['JournalDate']; desc = T $r['JournalDesc']; debit = N $r['DebitAmountUSD']; credit = N $r['CreditAmountUSD']; account = T $r['MasterAccountID'] }
     $ents[$key] = $e; $a = $acc['a:' + $e.account]
-    if ($a -and $e.credit -gt 0 -and -not $invs.Contains('i:' + $e.type + ':' + $e.id) -and $e.date -gt $a.last_payment) { $a.last_payment = $e.date } }
+    if ($a -and $e.account.StartsWith('40')) {
+      if ($e.type -eq 'A') { if ($e.date -gt $a.last_invoice) { $a.last_invoice = $e.date } }
+      elseif ($e.debit -gt 0 -and ($e.type -eq 'PV' -or $e.type -eq 'JV') -and $e.date -gt $a.last_payment) { $a.last_payment = $e.date }
+    } elseif ($a -and $e.credit -gt 0 -and -not $invs.Contains('i:' + $e.type + ':' + $e.id) -and $e.date -gt $a.last_payment) { $a.last_payment = $e.date } }
   return @{ acc = $acc; inv = $invs; ent = $ents }
 }
 function Post($body) {
@@ -84,7 +89,7 @@ try {
   $script:book = $bk
   $ledger = Get-Ledger
   $sales = @($ledger.inv.Values | Where-Object { $_.type -eq 'B' }).Count
-  Log ("$($script:book): $($ledger.acc.Count) clients, $($ledger.inv.Count) invoices, $($ledger.ent.Count) account movements")
+  Log ("$($script:book): $($ledger.acc.Count) accounts, $($ledger.inv.Count) invoices, $($ledger.ent.Count) account movements")
   $stateFile = Join-Path $logDir ('ledger-' + $script:book + '.state')
   if ($ledger.acc.Count -eq 0) { if (Test-Path $stateFile) { throw 'No clients were read. Stopped, so nothing is removed online.' }; Log '  empty, skipped'; continue }
   if (-not $Send) {

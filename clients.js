@@ -1,7 +1,7 @@
 /* Raffi — client accounts & invoice history, read-only copy from the shop's own POS (tables: sql/V52_CLIENT_LEDGER.sql). */
 (() => {
   const { sb, esc, fetchAll } = MC, $ = id => document.getElementById(id);
-  let biz, book, clients = [], view = 'clients', cur = null, invs = null, moves = null, seq = 0;
+  let biz, book, all = [], clients = [], kind = 'c', view = 'clients', cur = null, invs = null, moves = null, seq = 0;
   const r2 = n => Math.round((Number(n) || 0) * 100) / 100 || 0;
   const usd = n => (r2(n) < 0 ? '−' : '') + '$' + Math.abs(r2(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const day = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '—';
@@ -71,7 +71,9 @@
     };
   }
 
-  /* ---------- clients ---------- */
+  /* ---------- clients and suppliers (same screens; suppliers are accounts starting with 40) ---------- */
+  const sup = c => String(c.account_id).startsWith('40'), word = () => kind === 's' ? 'suppliers' : 'clients';
+  function setKind(k) { if (k !== kind) { $('cq').value = ''; $('cf').value = 'all'; $('cs').value = 'debt'; $('cAt').value = ''; } kind = k; clients = all.filter(c => sup(c) === (k === 's')); $('cq').placeholder = `Search ${word().slice(0, -1)} name or phone`; drawClients(); }
   const D = s => String(s || '').slice(0, 10);
   // balance on the chosen day (today's POS balance minus later movements) and the date of the oldest unpaid part,
   // counting payments against the oldest invoices first
@@ -80,23 +82,24 @@
     const m = moves.get(c.account_id) || []; let b = Number(c.balance_usd), since = '', n = 0;
     if (at) for (const e of m) if (e.d > at) b -= e.v;
     b = r2(b);
-    if (b > 0) { let left = b; for (let i = m.length - 1; i >= 0 && left > .005; i--) if (m[i].v > 0 && (!at || m[i].d <= at)) { left -= m[i].v; since = m[i].d; n++; } }
+    const g = sup(c) ? -1 : 1; // for a supplier the open side is what we owe
+    if (b * g > 0) { let left = b * g; for (let i = m.length - 1; i >= 0 && left > .005; i--) if (m[i].v * g > 0 && (!at || m[i].d <= at)) { left -= m[i].v * g; since = m[i].d; n++; } }
     return { b, since, n };
   }
   const age = d => { const n = Math.round((new Date($('cAt').value || iso(new Date())) - new Date(d)) / 864e5); return n < 1 ? 'today' : n === 1 ? '1 day' : n + ' days'; };
   function shownClients() {
-    const q = $('cq').value.trim().toLowerCase(), dq = q.replace(/\D/g, ''), f = $('cf').value, s = $('cs').value;
+    const q = $('cq').value.trim().toLowerCase(), dq = q.replace(/\D/g, ''), f = $('cf').value, s = $('cs').value, g = kind === 's' ? -1 : 1;
     return clients.map(c => ({ ...c, ...position(c) })).filter(c => (f === 'all' || (f === 'owes' ? c.b > 0 : f === 'credit' ? c.b < 0 : c.b === 0)) && (!q || c.name.toLowerCase().includes(q) || (dq.length > 2 && c.phone.replace(/\D/g, '').includes(dq))))
-      .sort((a, b) => s === 'name' ? a.name.localeCompare(b.name) : s === 'old' ? (a.since || '9').localeCompare(b.since || '9') || b.b - a.b : s === 'pay' ? String(a.last_payment_at || '').localeCompare(String(b.last_payment_at || '')) || b.b - a.b : b.b - a.b);
+      .sort((a, b) => s === 'name' ? a.name.localeCompare(b.name) : s === 'old' ? (a.since || '9').localeCompare(b.since || '9') || (b.b - a.b) * g : s === 'pay' ? String(a.last_payment_at || '').localeCompare(String(b.last_payment_at || '')) || (b.b - a.b) * g : (b.b - a.b) * g);
   }
   function drawClients() {
     const list = shownClients(), pos = list.filter(c => c.b > 0), neg = list.filter(c => c.b < 0), sum = a => a.reduce((t, c) => t + c.b, 0);
-    $('tOwes').textContent = usd(sum(pos)); $('nOwes').textContent = `${pos.length} clients owe us`; $('tCred').textContent = usd(-sum(neg)); $('nCred').textContent = `We owe ${neg.length} clients`; $('tNet').textContent = usd(sum(list));
-    $('cInfo').textContent = `${list.length} of ${clients.length} clients · balances ${$('cAt').value ? 'at the end of ' + day($('cAt').value) : 'as of today'}${moves ? '' : ' · loading dates…'}`;
-    $('cList').innerHTML = list.length ? `<table><thead><tr><th>Client</th><th>Last invoice</th><th>Last payment</th><th>Owes since</th><th class="r">Balance</th></tr></thead><tbody>${list.map(c => `<tr data-k="${esc(c.account_id)}" tabindex="0"><td dir="auto"><b>${esc(c.name)}</b>${c.phone ? `<div class="hint" dir="ltr" style="text-align:start">${esc(c.phone)}</div>` : ''}</td><td class="nowrap">${day(c.last_invoice_at)}</td><td class="nowrap">${day(c.last_payment_at)}</td><td class="nowrap">${c.since ? `${day(c.since)}<div class="hint">${age(c.since)}</div>` : ''}</td><td class="r">${bal(c.b)}<div class="hint">${side(c.b)}</div></td></tr>`).join('')}</tbody></table>` : '<p class="hint">No clients match.</p>';
+    $('tOwes').textContent = usd(sum(pos)); $('nOwes').textContent = `${pos.length} ${word()} owe us`; $('tCred').textContent = usd(-sum(neg)); $('nCred').textContent = `We owe ${neg.length} ${word()}`; $('tNet').textContent = usd(sum(list));
+    $('cInfo').textContent = `${list.length} of ${clients.length} ${word()} · balances ${$('cAt').value ? 'at the end of ' + day($('cAt').value) : 'as of today'}${moves ? '' : ' · loading dates…'}`;
+    $('cList').innerHTML = list.length ? `<table><thead><tr><th>${kind === 's' ? 'Supplier' : 'Client'}</th><th>Last invoice</th><th>Last payment</th><th>${kind === 's' ? 'We owe since' : 'Owes since'}</th><th class="r">Balance</th></tr></thead><tbody>${list.map(c => `<tr data-k="${esc(c.account_id)}" tabindex="0"><td dir="auto"><b>${esc(c.name)}</b>${c.phone ? `<div class="hint" dir="ltr" style="text-align:start">${esc(c.phone)}</div>` : ''}</td><td class="nowrap">${day(c.last_invoice_at)}</td><td class="nowrap">${day(c.last_payment_at)}</td><td class="nowrap">${c.since ? `${day(c.since)}<div class="hint">${age(c.since)}</div>` : ''}</td><td class="r">${bal(c.b)}<div class="hint">${side(c.b)}</div></td></tr>`).join('')}</tbody></table>` : `<p class="hint">No ${word()} match.</p>`;
   }
   const clientsDoc = () => { const l = shownClients(), s = f => l.filter(c => f(c.b)).reduce((t, c) => t + c.b, 0), at = $('cAt').value || iso(new Date());
-    return { title: 'Client balances', name: file(`Client balances ${at}`), sub: [`${$('cf').selectedOptions[0].text} · ${l.length} clients`, `Balances on ${day(at)}`], cols: [['Client'], ['Phone'], ['Last invoice'], ['Last payment'], ['Owes since'], ['Status'], ['Balance', 1]], rows: l.map(c => [c.name, c.phone, day(c.last_invoice_at), day(c.last_payment_at), c.since ? day(c.since) : '', side(c.b), Math.abs(c.b)]), totals: [['They owe us', s(b => b > 0)], ['We owe them', -s(b => b < 0)], ['Net', s(() => true)]] }; };
+    return { title: kind === 's' ? 'Supplier balances' : 'Client balances', name: file(`${kind === 's' ? 'Supplier' : 'Client'} balances ${at}`), sub: [`${$('cf').selectedOptions[0].text} · ${l.length} ${word()}`, `Balances on ${day(at)}`], cols: [[kind === 's' ? 'Supplier' : 'Client'], ['Phone'], ['Last invoice'], ['Last payment'], [kind === 's' ? 'We owe since' : 'Owes since'], ['Status'], ['Balance', 1]], rows: l.map(c => [c.name, c.phone, day(c.last_invoice_at), day(c.last_payment_at), c.since ? day(c.since) : '', side(c.b), Math.abs(c.b)]), totals: [['They owe us', s(b => b > 0)], ['We owe them', -s(b => b < 0)], ['Net', s(() => true)]] }; };
   async function loadMoves() {
     const bk = book, l = need(await fetchAll(() => from('entries', 'account_id,entry_date,debit_usd,credit_usd').order('entry_date').order('jr_type').order('jr_id').order('row_nb')));
     if (bk !== book) return; const m = new Map(); l.forEach(e => { if (!m.has(e.account_id)) m.set(e.account_id, []); m.get(e.account_id).push({ d: D(e.entry_date), v: Number(e.debit_usd) - Number(e.credit_usd) }); });
@@ -112,7 +115,7 @@
     // the statement always ends on the POS balance; anything not explained by movements shows as an opening balance
     let run = r2(Number(c.balance_usd) - ent.reduce((t, e) => t + Number(e.debit_usd) - Number(e.credit_usd), 0)); const open0 = run;
     cur = { c, open0, rows: ent.map(e => { run += Number(e.debit_usd) - Number(e.credit_usd); return { ...e, run, inv: has.has(e.jr_type + ':' + e.jr_id) }; }) };
-    v.innerHTML = `<div class="row"><button id="back">← Clients</button><h2 class="grow" dir="auto">${esc(c.name)}</h2><div class="r"><div class="hint">${side(c.balance_usd)}</div><b style="font-size:21px">${bal(c.balance_usd)}</b></div></div><p class="hint" dir="auto">${esc([c.phone, c.address].filter(Boolean).join(' · '))}</p>${(p => p.since ? `<p><b>Owes since ${day(p.since)}</b> (${p.n} unpaid or part-paid ${p.n === 1 ? 'entry' : 'entries'}). <span class="hint">Payments are counted against the oldest invoices first.</span></p>` : '')(position(c))}<div class="row"><label class="f">From <input id="sFrom" type="date"></label><label class="f">To <input id="sTo" type="date"></label></div><div class="row" id="sExp" style="margin:10px 0">${buttons(true)}</div><div class="scroll" id="sList"></div>`;
+    v.innerHTML = `<div class="row"><button id="back">← ${sup(c) ? 'Suppliers' : 'Clients'}</button><h2 class="grow" dir="auto">${esc(c.name)}</h2><div class="r"><div class="hint">${side(c.balance_usd)}</div><b style="font-size:21px">${bal(c.balance_usd)}</b></div></div><p class="hint" dir="auto">${esc([c.phone, c.address].filter(Boolean).join(' · '))}</p>${(p => p.since ? `<p><b>${sup(c) ? 'We owe since' : 'Owes since'} ${day(p.since)}</b> (${p.n} unpaid or part-paid ${p.n === 1 ? 'entry' : 'entries'}). <span class="hint">Payments are counted against the oldest invoices first.</span></p>` : '')(position(c))}<div class="row"><label class="f">From <input id="sFrom" type="date"></label><label class="f">To <input id="sTo" type="date"></label></div><div class="row" id="sExp" style="margin:10px 0">${buttons(true)}</div><div class="scroll" id="sList"></div>`;
     $('back').onclick = () => show('clients'); $('sFrom').onchange = $('sTo').onchange = drawStatement; wire($('sExp'), statementDoc); drawStatement(); scrollTo(0, 0);
   }
   function range() {
@@ -127,7 +130,7 @@
   function statementDoc() {
     const x = range(), s = k => x.rows.reduce((t, e) => t + Number(e[k]), 0);
     return { title: 'Statement of account', name: file(`Statement ${cur.c.name} ${iso(new Date())}`), sub: [cur.c.name, cur.c.phone, `${x.a ? day(x.a) : 'Start'} – ${x.b ? day(x.b) : day(iso(new Date()))}`].filter(Boolean), cols: [['Date'], ['Details'], ['Debit', 1], ['Credit', 1], ['Balance', 1]],
-      rows: [...(x.open ? [['', 'Opening balance', '', '', r2(x.open)]] : []), ...x.rows.map(e => [day(e.entry_date), what(e), Number(e.debit_usd) || '', Number(e.credit_usd) || '', r2(e.run)])], totals: [['Total debit', s('debit_usd')], ['Total credit', s('credit_usd')], [x.end < 0 ? 'Balance in client’s favour' : 'Balance due', Math.abs(x.end)]] };
+      rows: [...(x.open ? [['', 'Opening balance', '', '', r2(x.open)]] : []), ...x.rows.map(e => [day(e.entry_date), what(e), Number(e.debit_usd) || '', Number(e.credit_usd) || '', r2(e.run)])], totals: [['Total debit', s('debit_usd')], ['Total credit', s('credit_usd')], [sup(cur.c) ? (x.end < 0 ? 'We owe' : 'Balance in our favour') : x.end < 0 ? 'Balance in client’s favour' : 'Balance due', Math.abs(x.end)]] };
   }
 
   /* ---------- invoices ---------- */
@@ -173,9 +176,9 @@
   }
 
   /* ---------- page ---------- */
-  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'client' ? 'clients' : v))); }
+  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'invoices' ? v : kind === 's' ? 'suppliers' : 'clients'))); }
   const fail = x => { $('gate').hidden = false; $('gateMsg').textContent = x.message; $('gateMsg').className = 'err'; };
-  async function loadBook() { moves = null; clients = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); drawClients(); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
+  async function loadBook() { moves = null; all = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); document.querySelector('[data-view=suppliers]').hidden = !all.some(sup); setKind(kind); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
   const onRow = fn => e => { if (e.type === 'keydown' && e.key !== 'Enter') return; const r = e.target.closest('tr[data-k]'); if (r) Promise.resolve(fn(r.dataset.k)).catch(fail); };
   async function init() {
     const s = (await sb.auth.getSession()).data.session; if (!s) { $('gateMsg').innerHTML = 'Please sign in first. <a class="btn" href="admin.html">Sign in</a>'; return; }
@@ -189,7 +192,7 @@
     await loadBook(); $('gate').hidden = true; $('app').hidden = false;
   }
   document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, el.dataset.exp === 'clients' ? clientsDoc : invoicesDoc); });
-  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; show(b.dataset.view); if (b.dataset.view === 'invoices') loadInvoices(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; const t = b.dataset.view; if (t !== 'invoices') setKind(t === 'suppliers' ? 's' : 'c'); show(t === 'suppliers' ? 'clients' : t); if (t === 'invoices') loadInvoices(); });
   $('cq').oninput = $('cf').onchange = $('cs').onchange = $('cAt').onchange = drawClients; let tm; $('iq').oninput = () => { clearTimeout(tm); tm = setTimeout(loadInvoices, 200); }; $('iFrom').onchange = $('iTo').onchange = $('iYear').onchange = $('iType').onchange = loadInvoices;
   $('cList').onclick = $('cList').onkeydown = onRow(openClient); $('iList').onclick = $('iList').onkeydown = onRow(openInvoice); $('vClient').addEventListener('click', onRow(openInvoice)); $('vClient').addEventListener('keydown', onRow(openInvoice));
   $('dlg').onclick = e => { if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close(); };
