@@ -121,6 +121,7 @@
   function renderDashboard() {
     const biz = A().biz; if (!biz) return;
     renderSide();
+    if (renderDashboard.ledgerFor !== biz.id && $('ledgerTile')) { renderDashboard.ledgerFor = biz.id; MC.sb.from('mc_saas_ledger_state').select('enabled').eq('business_id', biz.id).maybeSingle().then(r => { $('ledgerTile').hidden = !(r.data && r.data.enabled); }); }
     const s = stats();
     const hour = new Date().getHours();
     $('mcHello').textContent = (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening') + ', ' + (biz.company_name || 'there') + ' 👋';
