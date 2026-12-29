@@ -34,10 +34,13 @@ function D($v) { if ($null -eq $v -or $v -is [DBNull]) { return '' } return ([da
 $md5 = [Security.Cryptography.MD5]::Create()
 function Sig($o) { return [Convert]::ToBase64String($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Depth 4 -Compress)))) }
 
+# the two newest years: around New Year, invoices can still be added or corrected in the old one
+function Get-Books {
+  $script:allDb = @()
+  Read-Rows 'master' "SELECT name FROM sys.databases WHERE database_id > 4 AND state = 0 ORDER BY name" { param($r) $script:allDb += [string]$r['name'] }
+  return @($script:allDb | Where-Object { $_ -match '^Data20\d\d$' } | Sort-Object -Descending | Select-Object -First 2 | Sort-Object)
+}
 function Get-Ledger {
-  $script:book = ''
-  Read-Rows 'master' "SELECT TOP 1 name FROM sys.databases WHERE name LIKE 'Data20[0-9][0-9]' AND state = 0 ORDER BY name DESC" { param($r) $script:book = [string]$r['name'] }
-  if (-not $script:book) { throw 'The AntiSoft database was not found on this PC.' }
   $client = "CAST({0}.MasterAccountID AS varchar(20)) LIKE '411%'"
   $acc = [ordered]@{}; $invs = [ordered]@{}; $ents = [ordered]@{}
   Read-Rows $script:book ("SELECT a.MasterAccountID, a.MasterAccountName, a.Cel1, a.Cel2, a.Tel1, a.Tel2, a.Adresse, a.BalanceAccountUSD FROM dbo.VMasterAccount a WHERE " + ($client -f 'a')) { param($r)
@@ -69,9 +72,21 @@ function Post($body) {
   catch { $d = ''; if ($_.ErrorDetails) { $d = $_.ErrorDetails.Message }; throw ('Send failed: ' + $_.Exception.Message + ' ' + $d) }
 }
 try {
+  $books = @(Get-Books)
+  Log ('Databases: ' + ($script:allDb -join ', '))
+  if ($books.Count -eq 0) { throw 'The AntiSoft database was not found on this PC.' }
+  if ($Send) {
+    $cp = $Config; if (-not [IO.Path]::IsPathRooted($cp)) { $cp = Join-Path $here $cp }
+    $cfg = Get-Content $cp -Raw -Encoding UTF8 | ConvertFrom-Json
+  }
+  $current = $null; $failed = 0
+  foreach ($bk in $books) { try {
+  $script:book = $bk
   $ledger = Get-Ledger
+  $sales = @($ledger.inv.Values | Where-Object { $_.type -eq 'B' }).Count
   Log ("$($script:book): $($ledger.acc.Count) clients, $($ledger.inv.Count) invoices, $($ledger.ent.Count) account movements")
-  if ($ledger.acc.Count -eq 0 -or $ledger.inv.Count -eq 0) { throw 'No clients or invoices were read. Stopped, so nothing is removed online.' }
+  $stateFile = Join-Path $logDir ('ledger-' + $script:book + '.state')
+  if ($ledger.acc.Count -eq 0) { if (Test-Path $stateFile) { throw 'No clients were read. Stopped, so nothing is removed online.' }; Log '  empty, skipped'; continue }
   if (-not $Send) {
     $sum = @{}; foreach ($e in $ledger.ent.Values) { $sum[$e.account] = [double]$sum[$e.account] + $e.debit - $e.credit }
     $diff = @($ledger.acc.Values | Where-Object { [math]::Abs($_.balance - [double]$sum[$_.id]) -gt 0.05 })
@@ -83,11 +98,9 @@ try {
     Log ("Invoice lines differ from the invoice subtotal: $($lineDiff.Count) invoice(s)")
     $ledger.inv.Values | Group-Object { $_.type + ' ' + $_.type_name } | ForEach-Object { Log ("  invoice type $($_.Name): $($_.Count)") }
     $ledger.ent.Values | Group-Object { $_.type + ' ' + $_.type_name } | ForEach-Object { Log ("  movement type $($_.Name): $($_.Count)") }
-    Log 'CHECK ONLY: nothing was sent.' 'Green'; exit 0
+    Log 'CHECK ONLY: nothing was sent.' 'Green'; continue
   }
-  $cp = $Config; if (-not [IO.Path]::IsPathRooted($cp)) { $cp = Join-Path $here $cp }
-  $cfg = Get-Content $cp -Raw -Encoding UTF8 | ConvertFrom-Json
-  $stateFile = Join-Path $logDir ('ledger-' + $script:book + '.state'); $old = @{}
+  $old = @{}
   if (Test-Path $stateFile) { foreach ($line in [IO.File]::ReadAllLines($stateFile)) { $p = $line.Split("`t"); if ($p.Count -eq 2) { $old[$p[0]] = $p[1] } } }
   $full = $old.Count -eq 0; $run = [guid]::NewGuid().ToString('N'); $new = @{}; $sent = 0
   foreach ($part in @(@('accounts', $ledger.acc, 500), @('invoices', $ledger.inv, 250), @('entries', $ledger.ent, 1000))) {
@@ -98,9 +111,15 @@ try {
   $gone = @($old.Keys | Where-Object { -not $new.ContainsKey($_) } | ForEach-Object { @{ key = $_ } })
   if ($gone.Count -gt 200 -and $gone.Count -gt $old.Count * 0.2) { throw "$($gone.Count) records disappeared at once. Stopped, so nothing is removed online." }
   for ($i = 0; $i -lt $gone.Count; $i += 100) { [void](Post @{ action = 'push'; book = $script:book; run_id = $run; removed = @($gone[$i..([math]::Min($i + 100, $gone.Count) - 1)]) }) }
-  [void](Post @{ action = 'finish'; book = $script:book; run_id = $run; full = $full; counts = @{ clients = $ledger.acc.Count; invoices = $ledger.inv.Count; movements = $ledger.ent.Count } })
+  $fin = @{ action = 'finish'; book = $script:book; run_id = $run; full = $full; counts = @{ clients = $ledger.acc.Count; invoices = $ledger.inv.Count; movements = $ledger.ent.Count } }
+  [void](Post $fin)
+  # the page opens on the newest year that already has sales
+  if ($null -eq $current -or $sales -gt 0) { $fin.full = $false; $current = $fin }
   [IO.File]::WriteAllLines($stateFile, [string[]]@($new.Keys | ForEach-Object { $_ + "`t" + $new[$_] }))
-  Log ("SENT $sent changed record(s), removed $($gone.Count)") 'Green'; exit 0
+  Log ("SENT $sent changed record(s), removed $($gone.Count)") 'Green'
+  } catch { $failed++; Log ("ERROR in ${bk}: " + $_.Exception.Message) 'Red' } }
+  if ($current) { [void](Post $current); if ($Send) { Log ('Current year: ' + $current.book) } }
+  if ($failed) { exit 1 }; exit 0
 } catch { Log ('ERROR: ' + $_.Exception.Message) 'Red'; exit 1 }
 '@
 $ErrorActionPreference = 'Stop'

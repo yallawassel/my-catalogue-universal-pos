@@ -151,8 +151,8 @@
     const st = need(await sb.from('mc_saas_ledger_state').select('enabled,latest_book,last_sync_at').eq('business_id', biz.id).maybeSingle());
     if (!st || !st.enabled || !st.latest_book) throw Error('Client accounts are not connected for this shop yet.');
     book = st.latest_book; $('brand').textContent = biz.company_name + ' · Clients & invoices'; const old = Date.now() - new Date(st.last_sync_at) > 864e5; $('synced').textContent = (old ? '⚠️ Not updated for more than a day. Last update: ' : 'Last update: ') + new Date(st.last_sync_at).toLocaleString('en-GB');
-    const y = Number((book.match(/20\d\d/) || [])[0]), found = []; for (let i = 0; y && i < 5; i++) { const b = book.replace(/20\d\d/, y - i), r = await sb.from('mc_saas_ledger_accounts').select('book').eq('business_id', biz.id).eq('book', b).limit(1); if (r.data && r.data.length) found.push(b); else break; }
-    if (found.length > 1) { $('book').hidden = false; $('book').innerHTML = found.map(b => `<option value="${esc(b)}">${esc(b.replace(/\D/g, ''))}</option>`).join(''); $('book').onchange = async () => { book = $('book').value; show('clients'); await loadBook().catch(fail); }; }
+    const y = Number((book.match(/20\d\d/) || [])[0]), found = []; for (let i = -1; y && i < 5; i++) { const b = book.replace(/20\d\d/, y - i), r = await sb.from('mc_saas_ledger_accounts').select('book').eq('business_id', biz.id).eq('book', b).limit(1); if (r.data && r.data.length) found.push(b); else if (i >= 0) break; }
+    if (found.length > 1) { $('book').hidden = false; $('book').innerHTML = found.map(b => `<option value="${esc(b)}">${esc(b.replace(/\D/g, ''))}</option>`).join(''); $('book').value = book; $('book').onchange = async () => { book = $('book').value; show('clients'); await loadBook().catch(fail); }; }
     await loadBook(); $('gate').hidden = true; $('app').hidden = false;
   }
   document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, el.dataset.exp === 'clients' ? clientsDoc : invoicesDoc); });
