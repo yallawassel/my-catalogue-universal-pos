@@ -1,7 +1,7 @@
 /* Raffi — client accounts & invoice history, read-only copy from the shop's own POS (tables: sql/V52_CLIENT_LEDGER.sql). */
 (() => {
   const { sb, esc, fetchAll } = MC, $ = id => document.getElementById(id);
-  let biz, book, clients = [], view = 'clients', cur = null, invs = [], seq = 0;
+  let biz, book, clients = [], view = 'clients', cur = null, invs = null, moves = null, seq = 0;
   const r2 = n => Math.round((Number(n) || 0) * 100) / 100 || 0;
   const usd = n => (r2(n) < 0 ? '−' : '') + '$' + Math.abs(r2(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const day = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '—';
@@ -30,6 +30,7 @@
     f.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(d.name)}</title><style>@page{size:A4;margin:12mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}${css}</style>${page(d, d.rows, true, true)}`;
   }
   async function pdf(d) {
+    if (d.rows.length > 1500) throw Error(`${d.rows.length.toLocaleString('en-US')} rows is too long for a PDF here. Pick a year, dates or a client, or use Excel or Print.`);
     await lib('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js', () => !!window.html2pdf);
     // A4 pages are filled by measured height, so a long list never becomes one oversized picture
     const wrap = document.createElement('div'); wrap.style.cssText = 'position:fixed;left:-12000px;top:0'; document.body.appendChild(wrap);
@@ -71,18 +72,36 @@
   }
 
   /* ---------- clients ---------- */
+  const D = s => String(s || '').slice(0, 10);
+  // balance on the chosen day (today's POS balance minus later movements) and the date of the oldest unpaid part,
+  // counting payments against the oldest invoices first
+  function position(c) {
+    const at = $('cAt').value; if (!moves) return { b: r2(c.balance_usd), since: '' };
+    const m = moves.get(c.account_id) || []; let b = Number(c.balance_usd), since = '', n = 0;
+    if (at) for (const e of m) if (e.d > at) b -= e.v;
+    b = r2(b);
+    if (b > 0) { let left = b; for (let i = m.length - 1; i >= 0 && left > .005; i--) if (m[i].v > 0 && (!at || m[i].d <= at)) { left -= m[i].v; since = m[i].d; n++; } }
+    return { b, since, n };
+  }
+  const age = d => { const n = Math.round((new Date($('cAt').value || iso(new Date())) - new Date(d)) / 864e5); return n < 1 ? 'today' : n === 1 ? '1 day' : n + ' days'; };
   function shownClients() {
     const q = $('cq').value.trim().toLowerCase(), dq = q.replace(/\D/g, ''), f = $('cf').value, s = $('cs').value;
-    return clients.filter(c => { const b = r2(c.balance_usd); return (f === 'all' || (f === 'owes' ? b > 0 : f === 'credit' ? b < 0 : b === 0)) && (!q || c.name.toLowerCase().includes(q) || (dq.length > 2 && c.phone.replace(/\D/g, '').includes(dq))); })
-      .sort((a, b) => s === 'name' ? a.name.localeCompare(b.name) : s === 'pay' ? String(a.last_payment_at || '').localeCompare(String(b.last_payment_at || '')) || b.balance_usd - a.balance_usd : b.balance_usd - a.balance_usd);
+    return clients.map(c => ({ ...c, ...position(c) })).filter(c => (f === 'all' || (f === 'owes' ? c.b > 0 : f === 'credit' ? c.b < 0 : c.b === 0)) && (!q || c.name.toLowerCase().includes(q) || (dq.length > 2 && c.phone.replace(/\D/g, '').includes(dq))))
+      .sort((a, b) => s === 'name' ? a.name.localeCompare(b.name) : s === 'old' ? (a.since || '9').localeCompare(b.since || '9') || b.b - a.b : s === 'pay' ? String(a.last_payment_at || '').localeCompare(String(b.last_payment_at || '')) || b.b - a.b : b.b - a.b);
   }
   function drawClients() {
-    const list = shownClients(), pos = list.filter(c => r2(c.balance_usd) > 0), neg = list.filter(c => r2(c.balance_usd) < 0), sum = a => a.reduce((t, c) => t + Number(c.balance_usd), 0);
+    const list = shownClients(), pos = list.filter(c => c.b > 0), neg = list.filter(c => c.b < 0), sum = a => a.reduce((t, c) => t + c.b, 0);
     $('tOwes').textContent = usd(sum(pos)); $('nOwes').textContent = `${pos.length} clients owe us`; $('tCred').textContent = usd(-sum(neg)); $('nCred').textContent = `We owe ${neg.length} clients`; $('tNet').textContent = usd(sum(list));
-    $('cList').innerHTML = list.length ? `<table><thead><tr><th>Client</th><th>Last invoice</th><th>Last payment</th><th></th><th class="r">Balance</th></tr></thead><tbody>${list.slice(0, 400).map(c => `<tr data-k="${esc(c.account_id)}" tabindex="0"><td dir="auto"><b>${esc(c.name)}</b>${c.phone ? `<div class="hint" dir="ltr" style="text-align:start">${esc(c.phone)}</div>` : ''}</td><td class="nowrap">${day(c.last_invoice_at)}</td><td class="nowrap">${day(c.last_payment_at)}</td><td class="nowrap">${side(c.balance_usd)}</td><td class="r">${bal(c.balance_usd)}</td></tr>`).join('')}</tbody></table>${list.length > 400 ? `<p class="hint">Showing 400 of ${list.length}. Search to narrow the list; exports include all of them.</p>` : ''}` : '<p class="hint">No clients match.</p>';
+    $('cInfo').textContent = `${list.length} of ${clients.length} clients · balances ${$('cAt').value ? 'at the end of ' + day($('cAt').value) : 'as of today'}${moves ? '' : ' · loading dates…'}`;
+    $('cList').innerHTML = list.length ? `<table><thead><tr><th>Client</th><th>Last invoice</th><th>Last payment</th><th>Owes since</th><th class="r">Balance</th></tr></thead><tbody>${list.map(c => `<tr data-k="${esc(c.account_id)}" tabindex="0"><td dir="auto"><b>${esc(c.name)}</b>${c.phone ? `<div class="hint" dir="ltr" style="text-align:start">${esc(c.phone)}</div>` : ''}</td><td class="nowrap">${day(c.last_invoice_at)}</td><td class="nowrap">${day(c.last_payment_at)}</td><td class="nowrap">${c.since ? `${day(c.since)}<div class="hint">${age(c.since)}</div>` : ''}</td><td class="r">${bal(c.b)}<div class="hint">${side(c.b)}</div></td></tr>`).join('')}</tbody></table>` : '<p class="hint">No clients match.</p>';
   }
-  const clientsDoc = () => { const l = shownClients(), s = (f) => l.filter(c => f(r2(c.balance_usd))).reduce((t, c) => t + Number(c.balance_usd), 0);
-    return { title: 'Client balances', name: file(`Client balances ${iso(new Date())}`), sub: [`${$('cf').selectedOptions[0].text} · ${l.length} clients`, day(iso(new Date()))], cols: [['Client'], ['Phone'], ['Last invoice'], ['Last payment'], ['Status'], ['Balance', 1]], rows: l.map(c => [c.name, c.phone, day(c.last_invoice_at), day(c.last_payment_at), side(c.balance_usd), r2(Math.abs(c.balance_usd))]), totals: [['They owe us', s(b => b > 0)], ['We owe them', -s(b => b < 0)], ['Net', s(() => true)]] }; };
+  const clientsDoc = () => { const l = shownClients(), s = f => l.filter(c => f(c.b)).reduce((t, c) => t + c.b, 0), at = $('cAt').value || iso(new Date());
+    return { title: 'Client balances', name: file(`Client balances ${at}`), sub: [`${$('cf').selectedOptions[0].text} · ${l.length} clients`, `Balances on ${day(at)}`], cols: [['Client'], ['Phone'], ['Last invoice'], ['Last payment'], ['Owes since'], ['Status'], ['Balance', 1]], rows: l.map(c => [c.name, c.phone, day(c.last_invoice_at), day(c.last_payment_at), c.since ? day(c.since) : '', side(c.b), Math.abs(c.b)]), totals: [['They owe us', s(b => b > 0)], ['We owe them', -s(b => b < 0)], ['Net', s(() => true)]] }; };
+  async function loadMoves() {
+    const bk = book, l = need(await fetchAll(() => from('entries', 'account_id,entry_date,debit_usd,credit_usd').order('entry_date').order('jr_type').order('jr_id').order('row_nb')));
+    if (bk !== book) return; const m = new Map(); l.forEach(e => { if (!m.has(e.account_id)) m.set(e.account_id, []); m.get(e.account_id).push({ d: D(e.entry_date), v: Number(e.debit_usd) - Number(e.credit_usd) }); });
+    moves = m; drawClients();
+  }
 
   async function openClient(id) {
     const my = ++seq, c = clients.find(x => x.account_id === id), v = $('vClient'); show('client'); v.innerHTML = '<p>Loading…</p>';
@@ -93,7 +112,7 @@
     // the statement always ends on the POS balance; anything not explained by movements shows as an opening balance
     let run = r2(Number(c.balance_usd) - ent.reduce((t, e) => t + Number(e.debit_usd) - Number(e.credit_usd), 0)); const open0 = run;
     cur = { c, open0, rows: ent.map(e => { run += Number(e.debit_usd) - Number(e.credit_usd); return { ...e, run, inv: has.has(e.jr_type + ':' + e.jr_id) }; }) };
-    v.innerHTML = `<div class="row"><button id="back">← Clients</button><h2 class="grow" dir="auto">${esc(c.name)}</h2><div class="r"><div class="hint">${side(c.balance_usd)}</div><b style="font-size:21px">${bal(c.balance_usd)}</b></div></div><p class="hint" dir="auto">${esc([c.phone, c.address].filter(Boolean).join(' · '))}</p><div class="row"><label class="f">From <input id="sFrom" type="date"></label><label class="f">To <input id="sTo" type="date"></label></div><div class="row" id="sExp" style="margin:10px 0">${buttons(true)}</div><div class="scroll" id="sList"></div>`;
+    v.innerHTML = `<div class="row"><button id="back">← Clients</button><h2 class="grow" dir="auto">${esc(c.name)}</h2><div class="r"><div class="hint">${side(c.balance_usd)}</div><b style="font-size:21px">${bal(c.balance_usd)}</b></div></div><p class="hint" dir="auto">${esc([c.phone, c.address].filter(Boolean).join(' · '))}</p>${(p => p.since ? `<p><b>Owes since ${day(p.since)}</b> (${p.n} unpaid or part-paid ${p.n === 1 ? 'entry' : 'entries'}). <span class="hint">Payments are counted against the oldest invoices first.</span></p>` : '')(position(c))}<div class="row"><label class="f">From <input id="sFrom" type="date"></label><label class="f">To <input id="sTo" type="date"></label></div><div class="row" id="sExp" style="margin:10px 0">${buttons(true)}</div><div class="scroll" id="sList"></div>`;
     $('back').onclick = () => show('clients'); $('sFrom').onchange = $('sTo').onchange = drawStatement; wire($('sExp'), statementDoc); drawStatement(); scrollTo(0, 0);
   }
   function range() {
@@ -112,26 +131,40 @@
   }
 
   /* ---------- invoices ---------- */
-  const COLS = 'inv_type,inv_id,type_name,number,inv_date,client_name,total_usd';
-  function invQuery() {
-    let q = from('invoices', COLS); const s = $('iq').value.trim().replace(/[,()"\\%*]/g, ' ').trim(), a = $('iFrom').value, b = $('iTo').value;
-    if (s) { const m = s.match(/^(?:([A-Za-z]+)-)?(\d+)$/); q = m ? q.or(`inv_id.eq.${m[2]},number.eq.${m[2]},client_name.ilike.*${s}*`) : q.ilike('client_name', `%${s}%`); if (m && m[1]) q = q.eq('inv_type', m[1].toUpperCase()); }
-    if (a) q = q.gte('inv_date', a); if (b) q = q.lte('inv_date', b + 'T23:59:59');
-    return q.order('inv_date', { ascending: false }).order('inv_type').order('inv_id', { ascending: false });
-  }
+  // every invoice of every year is loaded once, then searched on the page
+  const COLS = 'book,inv_type,inv_id,type_name,number,inv_date,client_name,total_usd'; let shown = 0;
   async function loadInvoices() {
-    const my = ++seq; $('iInfo').textContent = 'Loading…'; $('iInfo').className = 'hint';
-    try { const d = need(await invQuery().limit(200)); if (my !== seq) return; invs = d;
-      $('iInfo').textContent = d.length === 200 ? 'Showing the latest 200. Use a name or dates to narrow it; exports include every match.' : `${d.length} invoices`;
-      $('iList').innerHTML = d.length ? `<table><thead><tr><th>Date</th><th>No.</th><th>Client</th><th>Type</th><th class="r">Total</th></tr></thead><tbody>${d.map(i => `<tr data-k="${esc(i.inv_type)}:${i.inv_id}" tabindex="0"><td class="nowrap">${day(i.inv_date)}</td><td class="nowrap">${esc(no(i))}</td><td dir="auto"><b>${esc(i.client_name || '—')}</b></td><td dir="auto">${esc(i.type_name)}</td><td class="r">${usd(i.total_usd)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No invoices match.</p>';
+    if (invs) return drawInvoices();
+    const my = ++seq; $('iInfo').textContent = 'Loading all invoices…'; $('iInfo').className = 'hint';
+    try {
+      const d = need(await fetchAll(() => sb.from('mc_saas_ledger_invoices').select(COLS).eq('business_id', biz.id).order('inv_date', { ascending: false }).order('book', { ascending: false }).order('inv_type').order('inv_id', { ascending: false })));
+      const seen = new Set(); invs = d.filter(i => { const k = i.inv_type + ':' + i.inv_id + ':' + i.inv_date; return !seen.has(k) && seen.add(k); }); // a new year's file can repeat old invoices
+      const opt = (id, all, v) => { $(id).innerHTML = `<option value="">${all}</option>` + v.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join(''); }, n = {}, t = {};
+      invs.forEach(i => { const y = D(i.inv_date).slice(0, 4); n[y] = (n[y] || 0) + 1; t[i.inv_type] = i.type_name || i.inv_type; });
+      opt('iYear', 'All years', Object.keys(n).sort().reverse().map(y => [y, `${y} (${n[y]})`])); opt('iType', 'All types', Object.entries(t));
+      if (my === seq) drawInvoices();
     } catch (x) { if (my === seq) { $('iInfo').textContent = x.message; $('iInfo').className = 'err'; } }
   }
-  const invoicesDoc = async () => { const l = need(await fetchAll(invQuery)), t = {}; l.forEach(i => { t[i.type_name] = (t[i.type_name] || 0) + Number(i.total_usd); });
-    return { title: 'Invoices', name: file(`Invoices ${iso(new Date())}`), sub: [$('iq').value.trim(), `${$('iFrom').value ? day($('iFrom').value) : 'Start'} – ${day($('iTo').value || iso(new Date()))}`, `${l.length} invoices`].filter(Boolean), cols: [['Date'], ['No.'], ['Client'], ['Type'], ['Total', 1]], rows: l.map(i => [day(i.inv_date), no(i), i.client_name, i.type_name, r2(i.total_usd)]), totals: Object.entries(t) }; };
+  function shownInvoices() {
+    const s = $('iq').value.trim().toLowerCase(), a = $('iFrom').value, b = $('iTo').value, y = $('iYear').value, t = $('iType').value;
+    return (invs || []).filter(i => { const d = D(i.inv_date); return (!y || d.startsWith(y)) && (!t || i.inv_type === t) && (!a || d >= a) && (!b || d <= b) && (!s || i.client_name.toLowerCase().includes(s) || i.number.toLowerCase() === s || String(i.inv_id) === s || (i.inv_type + '-' + i.inv_id).toLowerCase() === s); });
+  }
+  const invRow = i => `<tr data-k="${esc(i.inv_type)}:${i.inv_id}:${esc(i.book)}" tabindex="0"><td class="nowrap">${day(i.inv_date)}</td><td class="nowrap">${esc(no(i))}</td><td dir="auto"><b>${esc(i.client_name || '—')}</b></td><td dir="auto">${esc(i.type_name)}</td><td class="r">${usd(i.total_usd)}</td></tr>`;
+  let list = [];
+  function drawInvoices() {
+    list = shownInvoices(); shown = 0; const sales = list.filter(i => i.inv_type === 'B');
+    $('iInfo').className = 'hint'; $('iInfo').textContent = `${list.length.toLocaleString('en-US')} of ${invs.length.toLocaleString('en-US')} documents · ${sales.length.toLocaleString('en-US')} sales invoices = ${usd(sales.reduce((t, i) => t + Number(i.total_usd), 0))}`;
+    $('iList').innerHTML = list.length ? '<table><thead><tr><th>Date</th><th>No.</th><th>Client</th><th>Type</th><th class="r">Total</th></tr></thead><tbody id="iBody"></tbody></table>' : '<p class="hint">No invoices match.</p>'; more();
+  }
+  // rows are added while scrolling so a long list stays fast on a phone
+  function more() { const b = $('iBody'); if (!b || shown >= list.length) return; b.insertAdjacentHTML('beforeend', list.slice(shown, shown += 300).map(invRow).join('')); }
+  addEventListener('scroll', () => { if (view === 'invoices' && innerHeight + scrollY > document.documentElement.scrollHeight - 1500) more(); }, { passive: true });
+  const invoicesDoc = () => { const l = shownInvoices(), t = {}; l.forEach(i => { t[i.type_name] = (t[i.type_name] || 0) + Number(i.total_usd); }); const ds = l.map(i => D(i.inv_date));
+    return { title: 'Invoices', name: file(`Invoices ${$('iq').value.trim()} ${$('iYear').value || iso(new Date())}`), sub: [$('iq').value.trim(), l.length ? `${day(ds[ds.length - 1])} – ${day(ds[0])}` : '', `${l.length} documents`].filter(Boolean), cols: [['Date'], ['No.'], ['Client'], ['Type'], ['Total', 1]], rows: l.map(i => [day(i.inv_date), no(i), i.client_name, i.type_name, r2(i.total_usd)]), totals: Object.entries(t) }; };
   async function openInvoice(k) {
-    const [t, id] = k.split(':'), dlg = $('dlg'); dlg.innerHTML = '<p>Loading…</p>'; dlg.showModal();
+    const [t, id, bk] = k.split(':'), dlg = $('dlg'); dlg.innerHTML = '<p>Loading…</p>'; dlg.showModal();
     try {
-      const i = need(await from('invoices', '*').eq('inv_type', t).eq('inv_id', id).single());
+      const i = need(await sb.from('mc_saas_ledger_invoices').select('*').eq('business_id', biz.id).eq('book', bk || book).eq('inv_type', t).eq('inv_id', id).single());
       const d = { title: i.type_name || 'Invoice', name: file(`Invoice ${no(i)} ${i.client_name}`), sub: [`No. ${no(i)}`, day(i.inv_date), i.client_name, i.remarks].filter(Boolean), cols: [['Item'], ['Unit'], ['Qty'], ['Price', 1], ['Total', 1]], rows: i.lines.map(l => [l.n, l.u, String(r2(l.q)), l.p, l.t]),
         totals: [...(r2(i.discount_usd) || r2(i.vat_usd) ? [['Subtotal', i.subtotal_usd]] : []), ...(r2(i.discount_usd) ? [['Discount', -i.discount_usd]] : []), ...(r2(i.vat_usd) ? [['VAT', i.vat_usd]] : []), ['Total', i.total_usd]] };
       dlg.innerHTML = `<div class="row"><div class="grow"><h2 dir="auto">${esc(i.client_name || '—')}</h2><div class="hint" dir="auto">${esc(i.type_name)} · No. ${esc(no(i))} · ${day(i.inv_date)}</div></div><button data-close>Close</button></div>${i.remarks ? `<p dir="auto">${esc(i.remarks)}</p>` : ''}<div class="row" id="dExp" style="margin:12px 0">${buttons(true)}</div><div class="scroll"><table><thead><tr>${d.cols.map(c => `<th class="${c[1] || c[0] === 'Qty' ? 'r' : ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r => `<tr><td dir="auto">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="r">${esc(r[2])}</td><td class="r">${usd(r[3])}</td><td class="r">${usd(r[4])}</td></tr>`).join('')}${d.totals.map(x => `<tr><td colspan="4" class="r">${x[0]}</td><td class="r"><b>${usd(x[1])}</b></td></tr>`).join('')}</tbody></table></div>`;
@@ -142,7 +175,7 @@
   /* ---------- page ---------- */
   function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'client' ? 'clients' : v))); }
   const fail = x => { $('gate').hidden = false; $('gateMsg').textContent = x.message; $('gateMsg').className = 'err'; };
-  async function loadBook() { clients = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); drawClients(); }
+  async function loadBook() { moves = null; clients = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); drawClients(); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
   const onRow = fn => e => { if (e.type === 'keydown' && e.key !== 'Enter') return; const r = e.target.closest('tr[data-k]'); if (r) Promise.resolve(fn(r.dataset.k)).catch(fail); };
   async function init() {
     const s = (await sb.auth.getSession()).data.session; if (!s) { $('gateMsg').innerHTML = 'Please sign in first. <a class="btn" href="admin.html">Sign in</a>'; return; }
@@ -157,7 +190,7 @@
   }
   document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, el.dataset.exp === 'clients' ? clientsDoc : invoicesDoc); });
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; show(b.dataset.view); if (b.dataset.view === 'invoices') loadInvoices(); });
-  $('cq').oninput = $('cf').onchange = $('cs').onchange = drawClients; let tm; $('iq').oninput = () => { clearTimeout(tm); tm = setTimeout(loadInvoices, 300); }; $('iFrom').onchange = $('iTo').onchange = loadInvoices;
+  $('cq').oninput = $('cf').onchange = $('cs').onchange = $('cAt').onchange = drawClients; let tm; $('iq').oninput = () => { clearTimeout(tm); tm = setTimeout(loadInvoices, 200); }; $('iFrom').onchange = $('iTo').onchange = $('iYear').onchange = $('iType').onchange = loadInvoices;
   $('cList').onclick = $('cList').onkeydown = onRow(openClient); $('iList').onclick = $('iList').onkeydown = onRow(openInvoice); $('vClient').addEventListener('click', onRow(openInvoice)); $('vClient').addEventListener('keydown', onRow(openInvoice));
   $('dlg').onclick = e => { if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close(); };
   init().catch(fail);
