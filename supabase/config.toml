@@ -9,3 +9,7 @@ verify_jwt = false
 # Public sitemap for Google (read-only, published catalogues only).
 [functions.mc-sitemap]
 verify_jwt = false
+
+# Client accounts & invoices from the shop PC: authenticated by the x-connector-key header.
+[functions.mc-ledger-sync]
+verify_jwt = false
