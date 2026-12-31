@@ -181,8 +181,63 @@
     } catch (x) { dlg.innerHTML = `<p class="err">${esc(x.message)}</p><button data-close>Close</button>`; }
   }
 
+  /* ---------- sales report: value and quantity of every item (sales minus returns) ---------- */
+  let sold = null, soldP = null;
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const mName = m => MON[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4), qn = n => r2(n).toLocaleString('en-US');
+  // each unit is counted alone (boxes are never added to pieces)
+  const qty = u => Object.entries(u).filter(x => r2(x[1].q)).sort((a, b) => b[1].t - a[1].t).map(([k, x]) => `<span class="nowrap">${qn(x.q)} ${esc(k)}</span>`).join(' + ') || '0';
+  const add = (u, l) => { const x = u[l.u] || (u[l.u] = { q: 0, t: 0 }); x.q += l.q; x.t += l.t; };
+  const loadSold = () => soldP || (soldP = (async () => {
+    const d = need(await fetchAll(() => sb.from('mc_saas_ledger_invoices').select('book,inv_type,inv_id,inv_date,client_name,subtotal_usd,total_usd,lines').eq('business_id', biz.id).in('inv_type', ['B', 'D']).order('book', { ascending: false }).order('inv_type').order('inv_id')));
+    const seen = new Set();
+    sold = d.filter(i => { const k = i.inv_type + ':' + i.inv_id + ':' + i.inv_date; return !seen.has(k) && seen.add(k); }).map(i => ({ d: D(i.inv_date), type: i.inv_type, client: i.client_name, sub: Number(i.subtotal_usd), total: Number(i.total_usd),
+      // the POS copy keeps quantities without a sign: what came back has a negative amount
+      lines: i.lines.map(l => { const t = Number(l.t) || 0, back = t < 0 || (!t && i.inv_type === 'D'); return { n: String(l.n).trim() || '—', u: String(l.u).trim().toUpperCase(), q: (Number(l.q) || 0) * (back ? -1 : 1), t }; }) }));
+    const ys = [...new Set(sold.map(i => i.d.slice(0, 4)))].sort().reverse(); $('rYear').innerHTML = ys.map(y => `<option>${y}</option>`).join('');
+  })().catch(x => { soldP = null; throw x; }));
+  function report() {
+    const y = $('rYear').value, a = $('rFrom').value, b = $('rTo').value, inv = sold.filter(i => a || b ? (!a || i.d >= a) && (!b || i.d <= b) : i.d.startsWith(y));
+    const items = new Map(), months = {}, sum = t => inv.filter(i => i.type === t).reduce((s, i) => s + i.total, 0);
+    inv.forEach(i => { const m = months[i.d.slice(0, 7)] || (months[i.d.slice(0, 7)] = { n: 0, t: 0 }); m.t += i.total; if (i.type === 'B') m.n++;
+      i.lines.forEach(l => { let x = items.get(l.n); if (!x) items.set(l.n, x = { n: l.n, t: 0, units: {} }); x.t += l.t; add(x.units, l); }); });
+    return { inv, items: [...items.values()], months, sales: sum('B'), back: sum('D'), nB: inv.filter(i => i.type === 'B').length, nD: inv.filter(i => i.type === 'D').length, disc: inv.reduce((s, i) => s + i.total - i.sub, 0), label: a || b ? `${a ? day(a) : 'Start'} – ${b ? day(b) : day(iso(new Date()))}` : 'Year ' + y };
+  }
+  function shownItems(r) {
+    const s = $('rq').value.trim().toLowerCase(), by = $('rSort').value, top = x => Math.max(...Object.values(x.units).map(u => u.q));
+    return r.items.filter(x => !s || s.split(/\s+/).every(w => x.n.toLowerCase().includes(w))).sort((a, b) => by === 'name' ? a.n.localeCompare(b.n) : by === 'qty' ? top(b) - top(a) : b.t - a.t);
+  }
+  const monthRows = (months, cells) => { const max = Math.max(1, ...Object.values(months).map(m => m.t)); return Object.keys(months).sort().map(m => `<tr><td class="nowrap">${mName(m)}</td>${cells(months[m])}<td style="width:35%"><div class="bar" style="width:${Math.max(0, months[m].t / max * 100)}%"></div></td><td class="r">${usd(months[m].t)}</td></tr>`).join(''); };
+  let rep = null, repList = [], repShown = 0;
+  async function openReport() {
+    const my = ++seq; if (!sold) { $('rInfo').className = 'hint'; $('rInfo').textContent = 'Loading all sales…'; }
+    try { await loadSold(); if (my === seq) drawReport(); } catch (x) { $('rInfo').textContent = x.message; $('rInfo').className = 'err'; }
+  }
+  function drawReport() {
+    if (!sold) return; rep = report(); $('rInfo').className = 'hint'; $('rYear').disabled = !!($('rFrom').value || $('rTo').value);
+    $('rInfo').textContent = `${rep.label}. Sales invoices minus returns. Quotations and orders are not counted.`;
+    $('rNet').textContent = usd(rep.sales + rep.back); $('rNetN').textContent = 'Net sales'; $('rSales').textContent = usd(rep.sales); $('rSalesN').textContent = `${rep.nB.toLocaleString('en-US')} sales invoices`; $('rRet').textContent = usd(rep.back); $('rRetN').textContent = `${rep.nD} returns`; $('rItems').textContent = rep.items.length.toLocaleString('en-US');
+    $('rMonths').innerHTML = `<table><thead><tr><th>Month</th><th class="r">Invoices</th><th></th><th class="r">Net sales</th></tr></thead><tbody>${monthRows(rep.months, m => `<td class="r">${m.n}</td>`)}</tbody></table>`; drawItems();
+  }
+  function drawItems() {
+    if (!rep) return; repList = shownItems(rep); repShown = 0;
+    $('rCount').textContent = `${repList.length.toLocaleString('en-US')} items = ${usd(repList.reduce((s, x) => s + x.t, 0))}${r2(rep.disc) && repList.length === rep.items.length ? ` · invoice discounts ${usd(rep.disc)}` : ''}`;
+    $('rList').innerHTML = repList.length ? '<table><thead><tr><th>Item</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody id="rBody"></tbody></table>' : '<p class="hint">No items match.</p>'; moreItems();
+  }
+  function moreItems() { const b = $('rBody'); if (!b || repShown >= repList.length) return; b.insertAdjacentHTML('beforeend', repList.slice(repShown, repShown += 200).map(x => `<tr data-k="${esc(x.n)}" tabindex="0"><td dir="auto"><b>${esc(x.n)}</b></td><td class="r" style="white-space:normal">${qty(x.units)}</td><td class="r">${usd(x.t)}</td></tr>`).join('')); }
+  addEventListener('scroll', () => { if (view === 'report' && innerHeight + scrollY > document.documentElement.scrollHeight - 1500) moreItems(); }, { passive: true });
+  function openItem(n) {
+    const x = rep.items.find(i => i.n === n), months = {}, who = new Map(), dlg = $('dlg'); if (!x) return;
+    rep.inv.forEach(i => i.lines.forEach(l => { if (l.n !== n) return; const k = i.d.slice(0, 7), m = months[k] || (months[k] = { t: 0, units: {} }); m.t += l.t; add(m.units, l); const c = i.client || '—', w = who.get(c) || { t: 0, units: {} }; w.t += l.t; add(w.units, l); who.set(c, w); }));
+    const top = [...who].sort((a, b) => b[1].t - a[1].t);
+    dlg.innerHTML = `<div class="row"><div class="grow"><h2 dir="auto">${esc(n)}</h2><div class="hint">${esc(rep.label)}</div></div><button data-close>Close</button></div><p><b>${qty(x.units)}</b> = <b>${usd(x.t)}</b></p><div class="scroll"><table><thead><tr><th>Month</th><th class="r">Quantity</th><th></th><th class="r">Value</th></tr></thead><tbody>${monthRows(months, m => `<td class="r" style="white-space:normal">${qty(m.units)}</td>`)}</tbody></table></div><h3 style="margin-top:16px">${top.length > 20 ? `Top 20 of ${top.length} clients` : 'Clients'}</h3><div class="scroll"><table><tbody>${top.slice(0, 20).map(([c, w]) => `<tr><td dir="auto">${esc(c)}</td><td class="r" style="white-space:normal">${qty(w.units)}</td><td class="r">${usd(w.t)}</td></tr>`).join('')}</tbody></table></div>`; dlg.showModal(); dlg.scrollTop = 0;
+  }
+  // one row per item and unit, so quantities can be added up in Excel
+  const reportDoc = () => { if (!rep) throw Error('Still loading. Try again in a moment.'); const l = shownItems(rep), all = l.length === rep.items.length, s = $('rq').value.trim(), t = l.reduce((a, x) => a + x.t, 0);
+    return { title: 'Sales by item', name: file(`Sales by item ${s} ${rep.label}`), sub: [rep.label, s, `${l.length} items, sales minus returns`].filter(Boolean), cols: [['Item'], ['Unit'], ['Quantity'], ['Value', 1]], rows: l.flatMap(x => Object.entries(x.units).sort((a, b) => b[1].t - a[1].t).map(([u, v]) => [x.n, u, r2(v.q), r2(v.t)])), totals: [['Items total', t], ...(all && r2(rep.disc) ? [['Invoice discounts', rep.disc]] : []), ...(all ? [['Net sales', rep.sales + rep.back]] : [])] }; };
+
   /* ---------- page ---------- */
-  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'invoices' ? (invKind === 's' ? 'purchases' : v) : kind === 's' ? 'suppliers' : 'clients'))); }
+  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; $('vReport').hidden = v !== 'report'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'report' ? v : v === 'invoices' ? (invKind === 's' ? 'purchases' : v) : kind === 's' ? 'suppliers' : 'clients'))); }
   const fail = x => { $('gate').hidden = false; $('gateMsg').textContent = x.message; $('gateMsg').className = 'err'; };
   async function loadBook() { moves = null; all = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); document.querySelectorAll('[data-view=suppliers],[data-view=purchases]').forEach(b => { b.hidden = !all.some(sup); }); setKind(kind); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
   const onRow = fn => e => { if (e.type === 'keydown' && e.key !== 'Enter') return; const r = e.target.closest('tr[data-k]'); if (r) Promise.resolve(fn(r.dataset.k)).catch(fail); };
@@ -197,10 +252,11 @@
     if (found.length > 1) { $('book').hidden = false; $('book').innerHTML = found.map(b => `<option value="${esc(b)}">${esc(b.replace(/\D/g, ''))}</option>`).join(''); $('book').value = book; $('book').onchange = async () => { book = $('book').value; show('clients'); await loadBook().catch(fail); }; }
     await loadBook(); $('gate').hidden = true; $('app').hidden = false;
   }
-  document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, el.dataset.exp === 'clients' ? clientsDoc : invoicesDoc); });
-  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; const t = b.dataset.view, inv = t === 'invoices' || t === 'purchases'; if (inv) setSide(t === 'purchases' ? 's' : 'c'); else setKind(t === 'suppliers' ? 's' : 'c'); show(inv ? 'invoices' : 'clients'); if (inv) loadInvoices(); });
+  document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, { clients: clientsDoc, invoices: invoicesDoc, report: reportDoc }[el.dataset.exp]); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; if (b.dataset.view === 'report') { show('report'); openReport(); return; } const t = b.dataset.view, inv = t === 'invoices' || t === 'purchases'; if (inv) setSide(t === 'purchases' ? 's' : 'c'); else setKind(t === 'suppliers' ? 's' : 'c'); show(inv ? 'invoices' : 'clients'); if (inv) loadInvoices(); });
   $('cq').oninput = $('cf').onchange = $('cs').onchange = $('cAt').onchange = drawClients; let tm; $('iq').oninput = () => { clearTimeout(tm); tm = setTimeout(loadInvoices, 200); }; $('iFrom').onchange = $('iTo').onchange = $('iYear').onchange = $('iType').onchange = loadInvoices;
   $('cList').onclick = $('cList').onkeydown = onRow(openClient); $('iList').onclick = $('iList').onkeydown = onRow(openInvoice); $('vClient').addEventListener('click', onRow(openInvoice)); $('vClient').addEventListener('keydown', onRow(openInvoice));
+  $('rYear').onchange = $('rFrom').onchange = $('rTo').onchange = drawReport; $('rSort').onchange = drawItems; let rt; $('rq').oninput = () => { clearTimeout(rt); rt = setTimeout(drawItems, 200); }; $('rList').onclick = $('rList').onkeydown = onRow(openItem);
   $('dlg').onclick = e => { if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close(); };
   init().catch(fail);
 })();
