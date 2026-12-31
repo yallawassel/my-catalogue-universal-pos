@@ -135,50 +135,56 @@
 
   /* ---------- invoices ---------- */
   // every invoice of every year is loaded once, then searched on the page
-  const COLS = 'book,inv_type,inv_id,type_name,number,inv_date,client_name,total_usd'; let shown = 0;
+  const COLS = 'book,inv_type,inv_id,type_name,number,inv_date,account_id,client_name,total_usd'; let shown = 0, invKind = 'c';
+  const mine = i => sup(i) === (invKind === 's'); // client invoices and supplier invoices are two separate lists
+  function setSide(k) { if (k !== invKind) { $('iq').value = $('iFrom').value = $('iTo').value = ''; $('iYear').value = $('iType').value = ''; } invKind = k; $('iq').placeholder = `${k === 's' ? 'Supplier' : 'Client'} name or invoice number`; if (invs) fillFilters(); }
+  function fillFilters() {
+    const opt = (id, all, v) => { const old = $(id).value; $(id).innerHTML = `<option value="">${all}</option>` + v.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join(''); $(id).value = old; if ($(id).selectedIndex < 0) $(id).value = ''; }, n = {}, t = {};
+    invs.filter(mine).forEach(i => { const y = D(i.inv_date).slice(0, 4); n[y] = (n[y] || 0) + 1; t[i.inv_type] = i.type_name || i.inv_type; });
+    opt('iYear', 'All years', Object.keys(n).sort().reverse().map(y => [y, `${y} (${n[y]})`])); opt('iType', 'All types', Object.entries(t));
+  }
   async function loadInvoices() {
     if (invs) return drawInvoices();
     const my = ++seq; $('iInfo').textContent = 'Loading all invoices…'; $('iInfo').className = 'hint';
     try {
       const d = need(await fetchAll(() => sb.from('mc_saas_ledger_invoices').select(COLS).eq('business_id', biz.id).order('inv_date', { ascending: false }).order('book', { ascending: false }).order('inv_type').order('inv_id', { ascending: false })));
       const seen = new Set(); invs = d.filter(i => { const k = i.inv_type + ':' + i.inv_id + ':' + i.inv_date; return !seen.has(k) && seen.add(k); }); // a new year's file can repeat old invoices
-      const opt = (id, all, v) => { $(id).innerHTML = `<option value="">${all}</option>` + v.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join(''); }, n = {}, t = {};
-      invs.forEach(i => { const y = D(i.inv_date).slice(0, 4); n[y] = (n[y] || 0) + 1; t[i.inv_type] = i.type_name || i.inv_type; });
-      opt('iYear', 'All years', Object.keys(n).sort().reverse().map(y => [y, `${y} (${n[y]})`])); opt('iType', 'All types', Object.entries(t));
+      fillFilters();
       if (my === seq) drawInvoices();
     } catch (x) { if (my === seq) { $('iInfo').textContent = x.message; $('iInfo').className = 'err'; } }
   }
   function shownInvoices() {
     const s = $('iq').value.trim().toLowerCase(), a = $('iFrom').value, b = $('iTo').value, y = $('iYear').value, t = $('iType').value;
-    return (invs || []).filter(i => { const d = D(i.inv_date); return (!y || d.startsWith(y)) && (!t || i.inv_type === t) && (!a || d >= a) && (!b || d <= b) && (!s || i.client_name.toLowerCase().includes(s) || i.number.toLowerCase() === s || String(i.inv_id) === s || (i.inv_type + '-' + i.inv_id).toLowerCase() === s); });
+    return (invs || []).filter(i => { const d = D(i.inv_date); return mine(i) && (!y || d.startsWith(y)) && (!t || i.inv_type === t) && (!a || d >= a) && (!b || d <= b) && (!s || i.client_name.toLowerCase().includes(s) || i.number.toLowerCase() === s || String(i.inv_id) === s || (i.inv_type + '-' + i.inv_id).toLowerCase() === s); });
   }
   const invRow = i => `<tr data-k="${esc(i.inv_type)}:${i.inv_id}:${esc(i.book)}" tabindex="0"><td class="nowrap">${day(i.inv_date)}</td><td class="nowrap">${esc(no(i))}</td><td dir="auto"><b>${esc(i.client_name || '—')}</b></td><td dir="auto">${esc(i.type_name)}</td><td class="r">${usd(i.total_usd)}</td></tr>`;
   let list = [];
   function drawInvoices() {
-    list = shownInvoices(); shown = 0; const sales = list.filter(i => i.inv_type === 'B');
-    $('iInfo').className = 'hint'; $('iInfo').textContent = `${list.length.toLocaleString('en-US')} of ${invs.length.toLocaleString('en-US')} documents · ${sales.length.toLocaleString('en-US')} sales invoices = ${usd(sales.reduce((t, i) => t + Number(i.total_usd), 0))}`;
-    $('iList').innerHTML = list.length ? '<table><thead><tr><th>Date</th><th>No.</th><th>Client</th><th>Type</th><th class="r">Total</th></tr></thead><tbody id="iBody"></tbody></table>' : '<p class="hint">No invoices match.</p>'; more();
+    list = shownInvoices(); shown = 0; const s = invKind === 's', main = list.filter(i => i.inv_type === (s ? 'A' : 'B')), n = invs.filter(mine).length;
+    $('iInfo').className = 'hint'; $('iInfo').textContent = `${list.length.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} documents · ${main.length.toLocaleString('en-US')} ${s ? 'purchase' : 'sales'} invoices = ${usd(main.reduce((t, i) => t + Number(i.total_usd), 0))}`;
+    $('iList').innerHTML = list.length ? '<table><thead><tr><th>Date</th><th>No.</th><th>' + (s ? 'Supplier' : 'Client') + '</th><th>Type</th><th class="r">Total</th></tr></thead><tbody id="iBody"></tbody></table>' : `<p class="hint">${s && !n ? 'No supplier invoices have arrived yet. Run the new Install-Clients file once on the POS computer.' : 'No invoices match.'}</p>`; more();
   }
   // rows are added while scrolling so a long list stays fast on a phone
   function more() { const b = $('iBody'); if (!b || shown >= list.length) return; b.insertAdjacentHTML('beforeend', list.slice(shown, shown += 300).map(invRow).join('')); }
   addEventListener('scroll', () => { if (view === 'invoices' && innerHeight + scrollY > document.documentElement.scrollHeight - 1500) more(); }, { passive: true });
   const invoicesDoc = () => { const l = shownInvoices(), t = {}; l.forEach(i => { t[i.type_name] = (t[i.type_name] || 0) + Number(i.total_usd); }); const ds = l.map(i => D(i.inv_date));
-    return { title: 'Invoices', name: file(`Invoices ${$('iq').value.trim()} ${$('iYear').value || iso(new Date())}`), sub: [$('iq').value.trim(), l.length ? `${day(ds[ds.length - 1])} – ${day(ds[0])}` : '', `${l.length} documents`].filter(Boolean), cols: [['Date'], ['No.'], ['Client'], ['Type'], ['Total', 1]], rows: l.map(i => [day(i.inv_date), no(i), i.client_name, i.type_name, r2(i.total_usd)]), totals: Object.entries(t) }; };
+    const w = invKind === 's' ? 'Supplier invoices' : 'Client invoices'; return { title: w, name: file(`${w} ${$('iq').value.trim()} ${$('iYear').value || iso(new Date())}`), sub: [$('iq').value.trim(), l.length ? `${day(ds[ds.length - 1])} – ${day(ds[0])}` : '', `${l.length} documents`].filter(Boolean), cols: [['Date'], ['No.'], [invKind === 's' ? 'Supplier' : 'Client'], ['Type'], ['Total', 1]], rows: l.map(i => [day(i.inv_date), no(i), i.client_name, i.type_name, r2(i.total_usd)]), totals: Object.entries(t) }; };
   async function openInvoice(k) {
     const [t, id, bk] = k.split(':'), dlg = $('dlg'); dlg.innerHTML = '<p>Loading…</p>'; dlg.showModal();
     try {
       const i = need(await sb.from('mc_saas_ledger_invoices').select('*').eq('business_id', biz.id).eq('book', bk || book).eq('inv_type', t).eq('inv_id', id).single());
-      const d = { title: i.type_name || 'Invoice', name: file(`Invoice ${no(i)} ${i.client_name}`), sub: [`No. ${no(i)}`, day(i.inv_date), i.client_name, i.remarks].filter(Boolean), cols: [['Item'], ['Unit'], ['Qty'], ['Price', 1], ['Total', 1]], rows: i.lines.map(l => [l.n, l.u, String(r2(l.q)), l.p, l.t]),
+      const disc = i.lines.some(l => r2(l.d)); // a discount column only when a line has one
+      const d = { title: i.type_name || 'Invoice', name: file(`Invoice ${no(i)} ${i.client_name}`), sub: [`No. ${no(i)}`, day(i.inv_date), i.client_name, i.remarks].filter(Boolean), cols: [['Item'], ['Unit'], ['Qty'], ['Price', 1], ...(disc ? [['Disc.']] : []), ['Total', 1]], rows: i.lines.map(l => [l.n, l.u, String(r2(l.q)), l.p, ...(disc ? [r2(l.d) ? r2(l.d) + '%' : ''] : []), l.t]),
         totals: [...(r2(i.discount_usd) || r2(i.vat_usd) ? [['Subtotal', i.subtotal_usd]] : []), ...(r2(i.discount_usd) ? [['Discount', -i.discount_usd]] : []), ...(r2(i.vat_usd) ? [['VAT', i.vat_usd]] : []), ['Total', i.total_usd]] };
-      dlg.innerHTML = `<div class="row"><div class="grow"><h2 dir="auto">${esc(i.client_name || '—')}</h2><div class="hint" dir="auto">${esc(i.type_name)} · No. ${esc(no(i))} · ${day(i.inv_date)}</div></div><button data-close>Close</button></div>${i.remarks ? `<p dir="auto">${esc(i.remarks)}</p>` : ''}<div class="row" id="dExp" style="margin:12px 0">${buttons(true)}</div><div class="scroll"><table><thead><tr>${d.cols.map(c => `<th class="${c[1] || c[0] === 'Qty' ? 'r' : ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r => `<tr><td dir="auto">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="r">${esc(r[2])}</td><td class="r">${usd(r[3])}</td><td class="r">${usd(r[4])}</td></tr>`).join('')}${d.totals.map(x => `<tr><td colspan="4" class="r">${x[0]}</td><td class="r"><b>${usd(x[1])}</b></td></tr>`).join('')}</tbody></table></div>`;
+      dlg.innerHTML = `<div class="row"><div class="grow"><h2 dir="auto">${esc(i.client_name || '—')}</h2><div class="hint" dir="auto">${esc(i.type_name)} · No. ${esc(no(i))} · ${day(i.inv_date)}</div></div><button data-close>Close</button></div>${i.remarks ? `<p dir="auto">${esc(i.remarks)}</p>` : ''}<div class="row" id="dExp" style="margin:12px 0">${buttons(true)}</div><div class="scroll"><table><thead><tr>${d.cols.map(c => `<th class="${c[1] || c[0] === 'Qty' || c[0] === 'Disc.' ? 'r' : ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r => `<tr><td dir="auto">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="r">${esc(r[2])}</td><td class="r">${usd(r[3])}</td>${disc ? `<td class="r">${esc(r[4])}</td>` : ''}<td class="r">${usd(r[r.length - 1])}</td></tr>`).join('')}${d.totals.map(x => `<tr><td colspan="${disc ? 5 : 4}" class="r">${x[0]}</td><td class="r"><b>${usd(x[1])}</b></td></tr>`).join('')}</tbody></table></div>`;
       wire($('dExp'), () => d);
     } catch (x) { dlg.innerHTML = `<p class="err">${esc(x.message)}</p><button data-close>Close</button>`; }
   }
 
   /* ---------- page ---------- */
-  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'invoices' ? v : kind === 's' ? 'suppliers' : 'clients'))); }
+  function show(v) { view = v; $('vClients').hidden = v !== 'clients'; $('vClient').hidden = v !== 'client'; $('vInvoices').hidden = v !== 'invoices'; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'invoices' ? (invKind === 's' ? 'purchases' : v) : kind === 's' ? 'suppliers' : 'clients'))); }
   const fail = x => { $('gate').hidden = false; $('gateMsg').textContent = x.message; $('gateMsg').className = 'err'; };
-  async function loadBook() { moves = null; all = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); document.querySelector('[data-view=suppliers]').hidden = !all.some(sup); setKind(kind); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
+  async function loadBook() { moves = null; all = need(await fetchAll(() => from('accounts', 'account_id,name,phone,address,balance_usd,last_invoice_at,last_payment_at').order('account_id'))); document.querySelectorAll('[data-view=suppliers],[data-view=purchases]').forEach(b => { b.hidden = !all.some(sup); }); setKind(kind); loadMoves().catch(x => { $('cInfo').textContent = x.message; }); }
   const onRow = fn => e => { if (e.type === 'keydown' && e.key !== 'Enter') return; const r = e.target.closest('tr[data-k]'); if (r) Promise.resolve(fn(r.dataset.k)).catch(fail); };
   async function init() {
     const s = (await sb.auth.getSession()).data.session; if (!s) { $('gateMsg').innerHTML = 'Please sign in first. <a class="btn" href="admin.html">Sign in</a>'; return; }
@@ -192,7 +198,7 @@
     await loadBook(); $('gate').hidden = true; $('app').hidden = false;
   }
   document.querySelectorAll('[data-exp]').forEach(el => { el.innerHTML = buttons(false); wire(el, el.dataset.exp === 'clients' ? clientsDoc : invoicesDoc); });
-  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; const t = b.dataset.view; if (t !== 'invoices') setKind(t === 'suppliers' ? 's' : 'c'); show(t === 'suppliers' ? 'clients' : t); if (t === 'invoices') loadInvoices(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { ++seq; const t = b.dataset.view, inv = t === 'invoices' || t === 'purchases'; if (inv) setSide(t === 'purchases' ? 's' : 'c'); else setKind(t === 'suppliers' ? 's' : 'c'); show(inv ? 'invoices' : 'clients'); if (inv) loadInvoices(); });
   $('cq').oninput = $('cf').onchange = $('cs').onchange = $('cAt').onchange = drawClients; let tm; $('iq').oninput = () => { clearTimeout(tm); tm = setTimeout(loadInvoices, 200); }; $('iFrom').onchange = $('iTo').onchange = $('iYear').onchange = $('iType').onchange = loadInvoices;
   $('cList').onclick = $('cList').onkeydown = onRow(openClient); $('iList').onclick = $('iList').onkeydown = onRow(openInvoice); $('vClient').addEventListener('click', onRow(openInvoice)); $('vClient').addEventListener('keydown', onRow(openInvoice));
   $('dlg').onclick = e => { if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close(); };

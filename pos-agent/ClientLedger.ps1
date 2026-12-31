@@ -1,7 +1,7 @@
 <#  Raffi - client accounts and invoice history (READ-ONLY).
     .\ClientLedger.ps1 -Check    # reads and compares only. Nothing leaves this PC.
     .\ClientLedger.ps1 -Send     # sends new and changed records to the shop's private Raffi admin.
-    Only SELECT queries run here. Supplier balances and movements are read; purchase invoice items and cost prices are not. #>
+    Only SELECT queries run here. Clients and suppliers: balances, movements and invoices with their items (purchase prices are visible to the shop's owner/managers only). #>
 param([switch]$Check, [switch]$Send, [string]$Config = 'config.json')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -31,8 +31,7 @@ function Get-Books {
   return @($script:allDb | Where-Object { $_ -match '^Data20\d\d$' } | Sort-Object -Descending | Select-Object -First 2 | Sort-Object)
 }
 function Get-Ledger {
-  $client = "CAST({0}.MasterAccountID AS varchar(20)) LIKE '411%'"
-  # 411 = clients, 40 = suppliers (accounts and movements only)
+  # 411 = clients, 40 = suppliers
   $party = "(CAST({0}.MasterAccountID AS varchar(20)) LIKE '411%' OR CAST({0}.MasterAccountID AS varchar(20)) LIKE '40%')"
   $acc = [ordered]@{}; $invs = [ordered]@{}; $ents = [ordered]@{}
   Read-Rows $script:book ("SELECT a.MasterAccountID, a.MasterAccountName, a.Cel1, a.Cel2, a.Tel1, a.Tel2, a.Adresse, a.BalanceAccountUSD FROM dbo.VMasterAccount a WHERE " + ($party -f 'a')) { param($r)
@@ -40,7 +39,7 @@ function Get-Ledger {
     $id = T $r['MasterAccountID']
     $acc["a:$id"] = [ordered]@{ id = $id; name = T $r['MasterAccountName']; phone = (@($ph) -join ' / '); address = T $r['Adresse']; balance = N $r['BalanceAccountUSD']; last_invoice = ''; last_payment = '' } }
   # money is stored in the account's own currency: 1 = LBP, 2 = USD
-  Read-Rows $script:book ("SELECT i.InvoiceID, i.InvoiceType, k.JournalTypeName, i.InvoiceNumber, i.InvoiceDate, i.MasterAccountID, m.MasterAccountName, m.CurrencyID, i.CurrencyRate, i.ValueBrut, i.DiscompteValue, i.DiscomptePerc, i.ValueTVA, i.ValueTotal, i.InvoiceRemarks FROM dbo.Invoice i LEFT JOIN dbo.JournalKind k ON k.JournalType = i.InvoiceType LEFT JOIN dbo.MasterAccount m ON m.MasterAccountID = i.MasterAccountID WHERE i.InvoiceDate IS NOT NULL AND (" + ($client -f 'i') + " OR i.InvoiceType = 'B')") { param($r)
+  Read-Rows $script:book ("SELECT i.InvoiceID, i.InvoiceType, k.JournalTypeName, i.InvoiceNumber, i.InvoiceDate, i.MasterAccountID, m.MasterAccountName, m.CurrencyID, i.CurrencyRate, i.ValueBrut, i.DiscompteValue, i.DiscomptePerc, i.ValueTVA, i.ValueTotal, i.InvoiceRemarks FROM dbo.Invoice i LEFT JOIN dbo.JournalKind k ON k.JournalType = i.InvoiceType LEFT JOIN dbo.MasterAccount m ON m.MasterAccountID = i.MasterAccountID WHERE i.InvoiceDate IS NOT NULL AND (" + ($party -f 'i') + " OR i.InvoiceType = 'B')") { param($r)
     $f = 1.0; if ((T $r['CurrencyID']) -eq '1' -and (N $r['CurrencyRate']) -gt 0) { $f = 1.0 / (N $r['CurrencyRate']) }
     $key = 'i:' + (T $r['InvoiceType']) + ':' + (T $r['InvoiceID'])
     $invs[$key] = [ordered]@{ type = T $r['InvoiceType']; id = [int]$r['InvoiceID']; type_name = T $r['JournalTypeName']; number = T $r['InvoiceNumber']; date = D $r['InvoiceDate']; account = T $r['MasterAccountID']; client = T $r['MasterAccountName']
